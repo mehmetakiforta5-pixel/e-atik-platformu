@@ -29,7 +29,7 @@ def test_payout_formula(session, user):
     """ödeme = (alt değer × oran − maliyet) × (1 − kâr payı); kâr = net − ödeme."""
     r = machine.evaluate(session, SensorReading("cep_telefonu", 200, "cep_telefonu", 0.9, True), user.id)
     kar = cfg.get(session, "kar_payi")
-    expected_cost = cfg.get(session, "islem_maliyeti_kg") * 0.2
+    expected_cost = cfg.get(session, "islem_maliyeti_kg_tl") * 0.2
     assert r.processing_cost == pytest.approx(expected_cost)
     assert r.net_value == pytest.approx(r.recoverable_value - expected_cost)
     assert r.payout == pytest.approx(round(r.net_value * (1 - kar), 2))
@@ -68,9 +68,25 @@ def test_battery_goes_to_safe_bin_without_payment(session, user):
     assert r.decision == "guvenli_bolme" and r.payout == 0 and r.record_id is not None
 
 
-def test_no_composition_data_is_rejected_as_no_value(session, user):
-    r = machine.evaluate(session, SensorReading("sarj_cihazi", 120, "sarj_cihazi", 0.9, True), user.id)
+def test_worthless_item_is_rejected_as_no_value(session, user):
+    """Değerli metali az olan küçük ev aleti, işleme maliyetini karşılamaz -> değersiz diye geri verilir."""
+    r = machine.evaluate(session, SensorReading("kucuk_ev_aleti", 1200, "kucuk_ev_aleti", 0.9, True), user.id)
     assert r.decision == "red" and r.reject_type == "deger"
+
+
+def test_category_without_any_data_is_rejected(session, user):
+    from ewaste.models import Category
+    session.add(Category(code="test_bos", name_tr="Test boş", kind="parca", min_weight_kg=0.01, max_weight_kg=5))
+    session.flush()
+    r = machine.evaluate(session, SensorReading("test_bos", 100, "test_bos", 0.9, True), user.id)
+    assert r.decision == "red" and r.reject_type == "deger"
+
+
+def test_charger_now_has_estimate(session, user):
+    """Şarj cihazı için kaynaksız 'varsayım' profili var: tahmin üretilir ama güven düşüktür."""
+    rec = records.create_record(session, "şarj", "sarj_cihazi", weight_kg=0.2)
+    res = estimation.estimate_record(session, rec.id)
+    assert res.ok and all(i.confidence_level == "Düşük" for i in res.items)
 
 
 def test_rate_limit(session, user):
@@ -198,3 +214,31 @@ def test_migration_adds_columns_to_old_database(tmp_path):
     finally:
         db.engine = old_engine
         db.SessionLocal.configure(bind=old_engine)
+
+
+# ------------------------------------------------------------------ v0.3: ziyaretçi, TL
+def test_currency_is_tl(session):
+    from ewaste import config
+    from ewaste.services import materials
+    assert config.CURRENCY == "TL"
+    p = materials.latest_price(session, materials.get_material(session, "altın"))
+    assert p.currency == "TL" and p.price_per_kg > 1_000_000  # ~6.000 TL/g
+
+
+def test_visitor_scenarios(session, user):
+    rng = random.Random(11)
+    for sc in machine.VISIT_SCENARIOS:
+        v = machine.visit(session, user.id, sc, rng=rng)
+        assert v.citizen.split()[0] in machine.FIRST_NAMES and v.truth
+        if sc in ("tas", "yanlis_beyan"):
+            assert v.result.decision in ("red", "kabul")  # sensör hatası nedeniyle bazen kaçabilir
+        if sc == "cok_sik":
+            assert v.result.decision == "red" and "kısa sürede" in v.result.reasons[0]
+    # ziyaretçi ödemeleri giriş yapan kullanıcının bakiyesine yazılmaz
+    assert machine.balance(session, user.id) == 0
+
+
+def test_citizen_balance(session, user):
+    r = machine.deposit(session, SensorReading("cep_telefonu", 150, "cep_telefonu", 0.9, True, citizen="Test Kişi"),
+                        user.id)
+    assert machine.citizen_balance(session, "Test Kişi") == pytest.approx(r.payout)

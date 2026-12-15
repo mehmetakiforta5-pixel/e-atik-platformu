@@ -22,6 +22,7 @@ DATA_TYPE_BASE = {
     "olcum_literatur": 0.8,  # hakemli çalışmada laboratuvar ölçümü
     "derleme_literatur": 0.6,  # derleme / ikincil kaynak
     "manuel": 0.5,
+    "varsayim": 0.3,  # kaynaksız proje varsayımı -> her zaman "Düşük" güven
 }
 # Ağırlığın nereden geldiğine göre çarpan
 WEIGHT_FACTOR = {

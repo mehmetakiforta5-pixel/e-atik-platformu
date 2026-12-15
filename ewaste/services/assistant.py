@@ -143,8 +143,10 @@ def builtin_answer(session: Session, question: str, user_id: int | None, is_admi
                 return Answer(f"**{mat.name_tr}** için sistemde fiyat tanımlı değil. Yönetici Yönetim › Fiyatlar "
                               "bölümünden ekleyebilir.", "yerlesik")
             warn = f" Bu fiyat {p.price_date.year} yılına ait ve **eski**; güncellenmeli." if p.is_stale else ""
-            return Answer(f"**{mat.name_tr}** fiyatı: {_money(p.price_per_kg)}/kg (tarih {p.price_date:%d.%m.%Y}, "
-                          f"kaynak: {p.source}).{warn}", "yerlesik")
+            unit = (f"**{_money(p.price_per_kg / 1000)}/gram**" if p.price_per_kg >= 100_000
+                    else f"**{_money(p.price_per_kg)}/kg**")
+            return Answer(f"**{mat.name_tr}** fiyatı: {unit} (tarih {p.price_date:%d.%m.%Y}, kaynak: {p.source}). "
+                          f"Bu yaklaşık bir değerdir.{warn}", "yerlesik")
         totals = stats.material_totals(session, scope)
         row = totals[totals["materyal_kodu"] == mat.code]
         amount = f" {who} toplam **{_grams(float(row['toplam_g'].iloc[0]))}** {mat.name_tr.lower()} var." if not row.empty else ""

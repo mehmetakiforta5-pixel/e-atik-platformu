@@ -276,6 +276,7 @@ class MachineDeposit(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    citizen_name: Mapped[str | None] = mapped_column(String(80))  # simülasyondaki uydurma ziyaretçi
     declared_category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     weight_g: Mapped[float] = mapped_column(Float)  # sanal terazi
     camera_label: Mapped[str] = mapped_column(String(40))  # sanal kamera: kategori kodu veya "elektronik_degil"

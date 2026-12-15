@@ -2,7 +2,7 @@
 
 Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür verisiyle** materyal bileşiminin tahmin edildiği, geri kazanılabilir materyallerin ekonomik değerinin hesaplandığı ve sonuçların panelde raporlandığı, tamamen Python ile yazılmış bir platform.
 
-> Bu depo bir üniversite öğrenci projesidir (v0.2).
+> Bu depo bir üniversite öğrenci projesidir (v0.3). Tüm tutarlar **Türk lirası (TL)** cinsindendir.
 
 ## Temel ilkeler
 
@@ -19,7 +19,7 @@ Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür veri
 - **Ana ekran:** her şeye kutucuklardan ulaşılır (sol menü yok); özet göstergeler, materyal grafiği, "dikkat gerektirenler" listesi ve asistan
 - **Açık / koyu tema:** her kullanıcı Ayarlar'dan seçer, seçimi hesabına kaydedilir
 - **Ekle:** üç tür giriş: **cihaz** (telefon, laptop…), **parça** (kablo, devre kartı, batarya…) veya doğrudan **materyal** (örn. 500 g bakır). Marka ve model sorulmaz
-- **Akıllı Toplama Noktası (simülasyon):** halka açık bir toplama makinesinin yazılım simülasyonu. Sanal terazi, kamera ve metal sensörü değerlerine göre atığı kabul eder veya geri verir (taş koyma, ağırlık hilesi, yanlış beyan, kısa sürede çok atık). Kabul edilen atık için tahminin **alt sınırı** üzerinden, işletme kâr payı düşülerek **sanal bakiye** ödenir. Hazır senaryolar ve yönetici için toplu senaryo testi vardır
+- **Akıllı Toplama Noktası (simülasyon):** halka açık bir toplama makinesinin yazılım simülasyonu. **Makine şeması ve çalışma animasyonu** vardır (giriş kapağı → bant → terazi → kamera → metal sensörü → ayrıştırma → bölmeler). **Uydurma isimli ziyaretçiler** gelip atık bırakır; makine ağırlığı ve içindeki tahmini değerli materyali hesaplar, kötüye kullanımı (taş koyma, ağırlık hilesi, yanlış beyan, kısa sürede tekrar atık) yakalamaya çalışır ve kabul ettiği atık için tahminin **alt sınırı** üzerinden, işletme kâr payı düşülerek **sanal bakiye (TL)** öder. Elle sensör girişi ve yönetici için toplu senaryo testi de vardır
 - **Asistan:** "En değerli materyal hangisi?", "Bakır fiyatı ne?", "Atığım neden reddedildi?" gibi soruları sistemin kendi verisinden cevaplar; anahtar gerektirmez. İsteğe bağlı Gemini bağlantısıyla serbest sorular da cevaplanır. Asistan **kayıt yapmaz** (bu, ayrı geliştirilecek doğal dil projesinin konusudur)
 - **E-atık kaydı:** ad, kategori, adet, ağırlık (tartıldı mı?), durum, tarih
 - **Yapay zekâ ile kategori önerisi:** TF-IDF + lojistik regresyon (scikit-learn). Emin olmadığında kullanıcıdan onay ister. Kullanıcı onayları yeni eğitim verisi olur.
@@ -134,7 +134,8 @@ e-atik-platformu/
 
 ## Bilinen sınırlılıklar (v0.1)
 
-- Bileşim verisi yalnızca **cep telefonu, telefon devre kartı, bilgisayar anakartı, Li-iyon batarya ve kablo** için var. Diğer kategoriler (şarj cihazı, dizüstü, küçük ev aleti…) için kaynaklı veri eklenmesi gerekiyor; toplama noktası bu türleri "değer hesaplanamıyor" diye geri verir.
+- Kaynaklı bileşim verisi yalnızca **cep telefonu, telefon devre kartı, bilgisayar anakartı, Li-iyon batarya ve kablo** için var. Diğer kategoriler (şarj cihazı, dizüstü, tablet, küçük ev aleti…) için **"proje varsayımı"** olarak işaretlenmiş yaklaşık değerler kullanılır; bu tahminler her ekranda **"Düşük" güven** ile gösterilir.
+- TL fiyatları Aralık 2026 civarı yaklaşık piyasa değerleridir (altın/gümüş/paladyum/platin gram fiyatları, bakır/alüminyum/demir hurda fiyatları); Yönetim › Fiyatlar bölümünden güncellenmelidir.
 - Toplama noktası bir **simülasyondur**: sensör değerleri gerçek ölçüm değildir; kabul aralıkları, işlem maliyeti ve kâr payı işletme varsayımlarıdır (Yönetim › Toplama noktası). Toplu test sonuçları kendi ürettiğimiz sentetik senaryolardaki başarıyı gösterir.
 - Başlangıç fiyatları **2014 ortalamalarıdır** (Cucchiella vd., 2015). Kullanmadan önce Yönetim > Fiyatlar bölümünden güncel fiyat girin.
 - Geri kazanım oranları kaynaklı bir değer girilene kadar **boştur**. Bu durumda "geri kazanılabilir miktar" yerine "teorik içerik" gösterilir.

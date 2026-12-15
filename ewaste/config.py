@@ -19,10 +19,10 @@ INSTANCE_DIR = BASE_DIR / "instance"  # veritabanı dosyası burada durur (GitHu
 DATABASE_URL = os.getenv("EWASTE_DATABASE_URL", f"sqlite:///{(INSTANCE_DIR / 'ewaste.db').as_posix()}")
 
 # Ekonomik hesaplarda kullanılan tek para birimi. Fiyatlar bu birimde girilmelidir.
-CURRENCY = os.getenv("EWASTE_CURRENCY", "EUR")
+CURRENCY = os.getenv("EWASTE_CURRENCY", "TL")
 
 # Bir fiyat bu kadar günden eskiyse arayüz uyarı gösterir.
-PRICE_MAX_AGE_DAYS = int(os.getenv("EWASTE_PRICE_MAX_AGE_DAYS", "90"))
+PRICE_MAX_AGE_DAYS = int(os.getenv("EWASTE_PRICE_MAX_AGE_DAYS", "120"))
 
 # API anahtarı: boş bırakılırsa API yazma işlemleri anahtarsız çalışır (yalnızca yerel geliştirme için).
 API_KEY = os.getenv("EWASTE_API_KEY", "")

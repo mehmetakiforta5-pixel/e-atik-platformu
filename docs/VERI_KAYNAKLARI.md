@@ -15,6 +15,22 @@ Bu belge sistemdeki her sayının nereden geldiğini, nasıl kullanıldığını
 | S8 | Cesaro vd. (2019), *Environ. Sci. Pollut. Res.* 26(11):11042-11052, [doi:10.1007/s11356-019-04282-3](https://doi.org/10.1007/s11356-019-04282-3), Tablo 3 (orijinal: Hischier vd., 2007, ecoinvent) | Kablo bakır oranı | **İkincil kaynak.** Güç kablosu %19,9, ağ %43,8, yazıcı kablosu %47,2 bakır. Tipik = ortalama (varsayım) |
 | S7 | Baldé vd. (2024), *Global E-waste Monitor 2024*, ITU & UNITAR | Arka plan istatistikleri | 2022: 62 Mt e-atık, %22,3 belgelenmiş geri dönüşüm |
 
+## TL fiyat kaynakları (yaklaşık)
+
+| Kod | Kaynak | Kullanılan değer |
+|---|---|---|
+| P1 | Uzmanpara / Milliyet | Gram altın ~6.175 TL (kuyumcu satış fiyatı) |
+| P2 | Halk TV gümüş sayfası | Gram gümüş ~78,9 TL (14.11.2026) |
+| P3 | Döviz.com | Gram paladyum ~2.119 TL, gram platin ~2.768 TL |
+| P4 | karekod.org hurda fiyatları | Soyma bakır 586,75 TL/kg, tel alüminyum 140,75 TL/kg, DKP demir 15,75 TL/kg (2 Eylül 2026) |
+| VARSAYIM | Proje varsayımı | Karışık plastik 10 TL/kg |
+
+Kuyumcu fiyatı, bir geri dönüşüm tesisinin değerli metal için ödeyeceğinden yüksektir. Bu yüzden toplama noktası ödemeyi **alt sınır × geri kazanım oranı − işlem maliyeti − kâr payı** ile hesaplar.
+
+## Proje varsayımları
+
+Kaynaklı verisi bulunamayan kategoriler (şarj cihazı, dizüstü, masaüstü, tablet, sabit disk, küçük ev aleti, genel devre kartı, diğer) için `VARSAYIM` kaynaklı **yaklaşık** bileşimler eklendi (`data/composition_profiles.csv`, `data_type = varsayim`). Bu değerler bilimsel ölçüm değildir, her zaman **"Düşük" güven** ile gösterilir ve kaynaklı veri bulununca değiştirilmelidir.
+
 ## Hangi kategoride veri var?
 
 | Kategori | Bileşim verisi | Ortalama ağırlık |
@@ -24,8 +40,8 @@ Bu belge sistemdeki her sayının nereden geldiğini, nasıl kullanıldığını
 | Bilgisayar anakartı | S2 (7 materyal, aralıksız) | yok |
 | Li-iyon batarya | S3 (7 materyal, aralıklı) | yok |
 | Kablo | S8 (bakır + plastik, aralıklı) | yok |
-| Dizüstü, tablet, sabit disk | **yok** | S4 |
-| Şarj cihazı, küçük ev aleti, genel devre kartı, masaüstü | **yok** | yok |
+| Dizüstü, tablet, sabit disk | proje varsayımı | S4 |
+| Şarj cihazı, küçük ev aleti, genel devre kartı, masaüstü, diğer | proje varsayımı | yok |
 
 Veri olmayan kategorilerde sistem **tahmin üretmez**. Kullanıcı ölçüm girebilir.
 

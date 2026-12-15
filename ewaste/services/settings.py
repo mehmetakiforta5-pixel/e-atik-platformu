@@ -24,14 +24,16 @@ class SettingDef:
 DEFS = {d.key: d for d in [
     SettingDef("kar_payi", "İşletme kâr payı", 0.30, 0.0, 0.95,
                "Net değerin işletmeye kalan oranı. 0,30 = %30 işletmede kalır, %70 kullanıcıya ödenir."),
-    SettingDef("islem_maliyeti_kg", "İşleme + taşıma maliyeti (€/kg)", 0.50, 0.0, 1000.0,
+    SettingDef("islem_maliyeti_kg_tl", "İşleme + taşıma maliyeti (TL/kg)", 30.0, 0.0, 100000.0,
                "Atığın toplanması, taşınması ve işlenmesinin kilogram başına tahmini maliyeti (varsayım)."),
     SettingDef("varsayilan_geri_kazanim", "Varsayılan geri kazanım oranı", 0.50, 0.0, 1.0,
                "Materyal için kaynaklı oran tanımlı değilse kullanılır (varsayım). 0,50 = içeriğin yarısı geri kazanılır."),
-    SettingDef("min_odeme", "En düşük ödeme (€)", 0.01, 0.0, 100.0,
+    SettingDef("min_odeme_tl", "En düşük ödeme (TL)", 1.0, 0.0, 10000.0,
                "Ödenecek tutar bunun altındaysa atık 'değersiz' sayılır ve geri verilir."),
     SettingDef("saatlik_limit", "Kişi başı saatlik atık sınırı", 20, 1, 1000,
                "Bir kullanıcı bir saatte bundan fazla atık atarsa kötüye kullanım şüphesiyle reddedilir."),
+    SettingDef("bekleme_dk", "Ziyaretçi bekleme süresi (dakika)", 2, 0, 1440,
+               "Aynı ziyaretçi bu süre dolmadan tekrar atık atarsa kötüye kullanım şüphesiyle reddedilir."),
     SettingDef("kamera_esigi", "Kamera güven eşiği", 0.60, 0.0, 1.0,
                "Kamera bu güvenin üstünde farklı bir şey görürse beyan ile uyuşmazlık sayılır."),
 ]}

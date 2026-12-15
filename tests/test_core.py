@@ -52,7 +52,10 @@ def test_default_weight_is_flagged_and_lowers_confidence(session):
 
 
 def test_no_composition_data_gives_no_fake_numbers(session):
-    rec = records.create_record(session, "şarj aleti", "sarj_cihazi", weight_kg=0.1)
+    from ewaste.models import Category
+    session.add(Category(code="veri_yok", name_tr="Verisi olmayan tür", kind="parca"))
+    session.flush()
+    rec = records.create_record(session, "bilinmeyen parça", "veri_yok", weight_kg=0.1)
     res = estimation.estimate_record(session, rec.id)
     assert res.ok is False
     assert res.items == []

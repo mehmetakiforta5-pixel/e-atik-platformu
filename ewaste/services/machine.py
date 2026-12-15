@@ -17,7 +17,7 @@ KARAR SIRASI
 ÖDEME
     alt_değer    = Σ ağırlık × bileşimin ALT sınırı × birim fiyat      (zarar etmemek için alt sınır)
     geri_kazanılan = Σ alt_değer × geri kazanım oranı                 (oran yoksa varsayılan ayar)
-    net          = geri_kazanılan − işlem maliyeti (€/kg) × ağırlık
+    net          = geri_kazanılan − işlem maliyeti (TL/kg) × ağırlık
     ödeme        = net × (1 − kâr payı)
     işletme kârı = net − ödeme
 """
@@ -37,7 +37,7 @@ from ewaste.services.materials import latest_price
 
 NOT_EWASTE = "elektronik_degil"
 TYPICAL_FACTOR = 2.5  # tipik ağırlığın bu katını aşan atık şüpheli sayılır
-DATA_RANK = {"olcum_literatur": 2, "derleme_literatur": 1, "manuel": 0}
+DATA_RANK = {"olcum_literatur": 2, "derleme_literatur": 1, "manuel": 0, "varsayim": -1}
 
 
 @dataclass
@@ -48,6 +48,7 @@ class SensorReading:
     camera_confidence: float  # 0-1
     metal_detected: bool  # sanal metal sensörü
     scenario: str | None = None  # senaryo üreticisinden geldiyse etiketi
+    citizen: str | None = None  # ziyaretçi simülasyonunda uydurma kişi adı
 
 
 @dataclass
@@ -94,14 +95,18 @@ def _camera_name(session: Session, label: str) -> str:
     return cat.name_tr.lower() if cat else label
 
 
-def recent_deposit_count(session: Session, user_id: int | None, minutes: int = 60) -> int:
-    if user_id is None:
-        return 0
+def recent_deposit_count(session: Session, user_id: int | None, minutes: int = 60,
+                         citizen: str | None = None) -> int:
+    """Son X dakikadaki atık sayısı. Ziyaretçi simülasyonunda kişi adına, aksi halde kullanıcıya göre sayılır."""
     since = datetime.now() - timedelta(minutes=minutes)
-    return session.scalar(
-        select(func.count()).select_from(MachineDeposit)
-        .where(MachineDeposit.user_id == user_id, MachineDeposit.created_at >= since)
-    ) or 0
+    q = select(func.count()).select_from(MachineDeposit).where(MachineDeposit.created_at >= since)
+    if citizen:
+        q = q.where(MachineDeposit.citizen_name == citizen)
+    elif user_id is not None:
+        q = q.where(MachineDeposit.user_id == user_id, MachineDeposit.citizen_name.is_(None))
+    else:
+        return 0
+    return session.scalar(q) or 0
 
 
 def _value(session: Session, cat: Category, weight_kg: float) -> tuple[float, float, list[dict]]:
@@ -182,9 +187,14 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     res.checks.append(Check("Terazi", True, f"{_tr(reading.weight_g)[:-3]} g"))
 
     # 5) Kötüye kullanım sınırı
+    if check_rate_limit and reading.citizen:
+        wait = cfg.get(session, "bekleme_dk")
+        if wait > 0 and recent_deposit_count(session, None, minutes=wait, citizen=reading.citizen) > 0:
+            res.checks.append(Check("Kullanım sınırı", False, f"Son {wait:g} dakika içinde zaten atık attı"))
+            return reject("suphe", "Aynı kişi çok kısa sürede tekrar atık attı (kötüye kullanım şüphesi).")
     if check_rate_limit:
         limit = int(cfg.get(session, "saatlik_limit"))
-        n = recent_deposit_count(session, user_id)
+        n = recent_deposit_count(session, user_id, citizen=reading.citizen)
         if n >= limit:
             res.checks.append(Check("Kullanım sınırı", False, f"Son 1 saatte {n} atık (sınır {limit})"))
             return reject("suphe", "Kısa sürede çok fazla atık atıldı (kötüye kullanım şüphesi).")
@@ -204,11 +214,11 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     kar = cfg.get(session, "kar_payi")
     res.value_low = low
     res.recoverable_value = rec
-    res.processing_cost = cfg.get(session, "islem_maliyeti_kg") * w
+    res.processing_cost = cfg.get(session, "islem_maliyeti_kg_tl") * w
     res.net_value = rec - res.processing_cost
     res.value_lines = lines
     payout = max(res.net_value, 0.0) * (1 - kar)
-    if payout < cfg.get(session, "min_odeme"):
+    if payout < cfg.get(session, "min_odeme_tl"):
         res.checks.append(Check("Değer", False, f"Ödenebilecek tutar {_tr(payout)} {config.CURRENCY}"))
         return reject("deger", "Atığın değeri işleme maliyetini karşılamıyor. Atık geri verildi.")
     res.payout = round(payout, 2)
@@ -223,7 +233,7 @@ def deposit(session: Session, reading: SensorReading, user_id: int | None) -> De
     res = evaluate(session, reading, user_id)
     cat = _category(session, reading.category_code)
     dep = MachineDeposit(
-        user_id=user_id, declared_category_id=cat.id, weight_g=reading.weight_g,
+        user_id=user_id, citizen_name=reading.citizen, declared_category_id=cat.id, weight_g=reading.weight_g,
         camera_label=reading.camera_label, camera_confidence=reading.camera_confidence,
         metal_detected=reading.metal_detected, scenario=reading.scenario, decision=res.decision,
         reasons="\n".join(res.reasons), value_low=res.value_low or None, net_value=res.net_value or None,
@@ -233,7 +243,8 @@ def deposit(session: Session, reading: SensorReading, user_id: int | None) -> De
     session.flush()
     if res.decision in ("kabul", "guvenli_bolme"):
         rec = records.create_record(
-            session, name=f"{cat.name_tr} (toplama noktası)", category_code=cat.code, user_id=user_id,
+            session, name=f"{cat.name_tr} (toplama noktası" + (f", {reading.citizen})" if reading.citizen else ")"),
+            category_code=cat.code, user_id=user_id,
             weight_kg=reading.weight_g / 1000, weight_is_measured=True,
             notes=f"Toplama noktası işlemi #{dep.id}. Ağırlık sanal teraziden (simülasyon).",
         )
@@ -247,8 +258,16 @@ def deposit(session: Session, reading: SensorReading, user_id: int | None) -> De
 
 
 def balance(session: Session, user_id: int) -> float:
+    """Giriş yapan kullanıcının KENDİ attığı atıklardan kazandığı bakiye (ziyaretçilerinki hariç)."""
     return float(session.scalar(
-        select(func.coalesce(func.sum(MachineDeposit.payout), 0.0)).where(MachineDeposit.user_id == user_id)
+        select(func.coalesce(func.sum(MachineDeposit.payout), 0.0))
+        .where(MachineDeposit.user_id == user_id, MachineDeposit.citizen_name.is_(None))
+    ) or 0.0)
+
+
+def citizen_balance(session: Session, name: str) -> float:
+    return float(session.scalar(
+        select(func.coalesce(func.sum(MachineDeposit.payout), 0.0)).where(MachineDeposit.citizen_name == name)
     ) or 0.0)
 
 
@@ -358,3 +377,67 @@ def bulk_test(session: Session, n: int = 200, seed: int = 42) -> dict:
         "durusta_haksiz_suphe_orani": false_flag / len(honest) if honest else 0.0,
         "senaryolar": list(per.values()),
     }
+
+
+# ------------------------------------------------------------------ ziyaretçi simülasyonu
+# İsimler UYDURMADIR; gerçek kişilerle ilgisi yoktur.
+FIRST_NAMES = ["Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Ahmet", "Fatma", "Emre", "Selin", "Burak",
+               "Merve", "Can", "Deniz", "Ece", "Kerem", "Ebru", "Oğuz", "Gizem", "Tolga", "Nehir"]
+LAST_NAMES = ["Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Yıldız", "Aydın", "Öztürk", "Arslan", "Doğan",
+              "Kılıç", "Aslan", "Koç", "Kurt", "Polat", "Erdem", "Güneş", "Akın", "Tan", "Uçar"]
+
+VISIT_SCENARIOS = {**SCENARIOS, "cok_sik": "Çok sık atık (aynı kişi hemen tekrar dener)"}
+VISIT_WEIGHTS = {"durust": 50, "kamera_emin_degil": 10, "tas": 10, "agirlik_hilesi": 10,
+                 "yanlis_beyan": 10, "cok_sik": 10}
+
+
+@dataclass
+class Visit:
+    citizen: str
+    scenario: str
+    truth: str  # simülasyonda "gerçekte ne oldu" (makine bunu bilmez)
+    reading: SensorReading
+    result: DepositResult
+    declared_name: str
+    citizen_balance: float
+
+
+def random_name(rng: random.Random) -> str:
+    return f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}"
+
+
+def _truth(session: Session, scenario: str, name: str, reading: SensorReading) -> str:
+    declared = _category(session, reading.category_code).name_tr.lower()
+    seen = _camera_name(session, reading.camera_label)
+    return {
+        "durust": f"{name} gerçekten bir {declared} bıraktı.",
+        "kamera_emin_degil": f"{name} gerçekten bir {declared} bıraktı ama atık kirliydi; kamera net göremedi.",
+        "tas": f"{name}, {declared} diye beyan edip kutuya elektronik olmayan bir nesne (taş) koydu.",
+        "agirlik_hilesi": f"{name} daha çok para almak için {declared} kutusuna ağırlık ekledi.",
+        "yanlis_beyan": f"{name} aslında {seen} bıraktı ama daha değerli olan '{declared}' diye beyan etti.",
+        "cok_sik": f"{name} birkaç saniye önce de atık atmıştı ve hemen tekrar denedi.",
+    }[scenario]
+
+
+def visit(session: Session, user_id: int | None, scenario: str | None = None,
+          category_code: str | None = None, rng: random.Random | None = None) -> Visit:
+    """Uydurma bir ziyaretçi gelir, makineye atık bırakır. Sonuç kaydedilir (işlem sahibi: giriş yapan kullanıcı)."""
+    rng = rng or random.Random()
+    if scenario is None:
+        scenario = rng.choices(list(VISIT_WEIGHTS), weights=list(VISIT_WEIGHTS.values()))[0]
+    if scenario not in VISIT_SCENARIOS:
+        raise ServiceError(f"Bilinmeyen senaryo: {scenario}")
+    name = random_name(rng)
+    if scenario == "cok_sik":
+        first = generate(session, "durust", category_code, rng=rng)
+        first.citizen = name
+        deposit(session, first, user_id)  # ilk atık (kabul edilir)
+        reading = generate(session, "durust", first.category_code, rng=rng)
+    else:
+        reading = generate(session, scenario, category_code, rng=rng)
+    reading.scenario = scenario
+    reading.citizen = name
+    res = deposit(session, reading, user_id)
+    return Visit(citizen=name, scenario=scenario, truth=_truth(session, scenario, name, reading), reading=reading,
+                 result=res, declared_name=_category(session, reading.category_code).name_tr,
+                 citizen_balance=citizen_balance(session, name))

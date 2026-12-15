@@ -35,3 +35,56 @@ batarya_li_ion,aluminium,65,50,80,derleme_literatur,S3,"Alüminyum akım toplay�
 batarya_li_ion,graphite,160,150,170,derleme_literatur,S3,Grafit %15-17
 kablo,copper,369.6,198.8,471.7,derleme_literatur,S8,"Bakır iletken: güç kablosu %19,9, ağ %43,8, yazıcı %47,2. Tipik = ortalama (varsayım)."
 kablo,plastic,630.4,528.3,801.2,derleme_literatur,S8,"Kalan kütle (PVC/TPE yalıtım ve kılıf) olarak hesaplandı; yaklaşık değer."
+sarj_cihazi,copper,180,100,260,varsayim,VARSAYIM,"Kablo + küçük devre kartı + plastik kasa varsayımı (kablo bakır oranı S8'den esinlenildi)."
+sarj_cihazi,iron,60,20,100,varsayim,VARSAYIM,Yaklaşık değer.
+sarj_cihazi,aluminium,10,0,30,varsayim,VARSAYIM,Yaklaşık değer.
+sarj_cihazi,plastic,600,500,700,varsayim,VARSAYIM,Yaklaşık değer.
+sarj_cihazi,silver,0.1,0.05,0.2,varsayim,VARSAYIM,Küçük devre kartı varsayımı.
+sarj_cihazi,gold,0.01,0.005,0.02,varsayim,VARSAYIM,Küçük devre kartı varsayımı.
+dizustu_bilgisayar,iron,150,100,250,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,aluminium,120,50,250,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,copper,70,40,100,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,plastic,250,150,350,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,silver,0.3,0.15,0.5,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,gold,0.06,0.03,0.1,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,palladium,0.02,0.01,0.03,varsayim,VARSAYIM,Yaklaşık değer.
+dizustu_bilgisayar,cobalt,20,10,30,varsayim,VARSAYIM,Batarya içeriği varsayımı.
+dizustu_bilgisayar,lithium,4,2,6,varsayim,VARSAYIM,Batarya içeriği varsayımı.
+tablet,aluminium,150,50,250,varsayim,VARSAYIM,Yaklaşık değer.
+tablet,copper,60,30,90,varsayim,VARSAYIM,Yaklaşık değer.
+tablet,plastic,150,80,250,varsayim,VARSAYIM,Yaklaşık değer.
+tablet,silver,0.4,0.2,0.6,varsayim,VARSAYIM,Yaklaşık değer.
+tablet,gold,0.08,0.04,0.12,varsayim,VARSAYIM,Yaklaşık değer.
+tablet,palladium,0.03,0.015,0.05,varsayim,VARSAYIM,Yaklaşık değer.
+tablet,cobalt,40,20,60,varsayim,VARSAYIM,Batarya içeriği varsayımı.
+tablet,lithium,8,4,12,varsayim,VARSAYIM,Batarya içeriği varsayımı.
+sabit_disk,aluminium,500,350,650,varsayim,VARSAYIM,Yaklaşık değer.
+sabit_disk,iron,200,100,300,varsayim,VARSAYIM,Yaklaşık değer.
+sabit_disk,copper,30,15,50,varsayim,VARSAYIM,Yaklaşık değer.
+sabit_disk,plastic,50,20,100,varsayim,VARSAYIM,Yaklaşık değer.
+sabit_disk,gold,0.02,0.01,0.04,varsayim,VARSAYIM,Yaklaşık değer.
+sabit_disk,silver,0.1,0.05,0.2,varsayim,VARSAYIM,Yaklaşık değer.
+sabit_disk,platinum,0.05,0.01,0.1,varsayim,VARSAYIM,Disk plakası kaplaması varsayımı.
+kucuk_ev_aleti,iron,250,100,400,varsayim,VARSAYIM,Yaklaşık değer.
+kucuk_ev_aleti,copper,80,40,150,varsayim,VARSAYIM,Motor sargısı ve kablo varsayımı.
+kucuk_ev_aleti,aluminium,30,10,60,varsayim,VARSAYIM,Yaklaşık değer.
+kucuk_ev_aleti,plastic,500,350,650,varsayim,VARSAYIM,Yaklaşık değer.
+masaustu_bilgisayar,iron,550,400,700,varsayim,VARSAYIM,Yaklaşık değer (çelik kasa).
+masaustu_bilgisayar,aluminium,60,30,100,varsayim,VARSAYIM,Yaklaşık değer.
+masaustu_bilgisayar,copper,60,30,100,varsayim,VARSAYIM,Yaklaşık değer.
+masaustu_bilgisayar,plastic,100,50,150,varsayim,VARSAYIM,Yaklaşık değer.
+masaustu_bilgisayar,silver,0.2,0.1,0.35,varsayim,VARSAYIM,Yaklaşık değer.
+masaustu_bilgisayar,gold,0.04,0.02,0.07,varsayim,VARSAYIM,Yaklaşık değer.
+masaustu_bilgisayar,palladium,0.015,0.005,0.03,varsayim,VARSAYIM,Yaklaşık değer.
+elektronik_devre_karti,iron,70,42,98,varsayim,VARSAYIM,"PC kartı verisi (S2) vekil olarak kullanıldı, ±%40 belirsizlik varsayımı."
+elektronik_devre_karti,aluminium,50,30,70,varsayim,VARSAYIM,PC kartı verisi (S2) vekil.
+elektronik_devre_karti,copper,180,108,252,varsayim,VARSAYIM,PC kartı verisi (S2) vekil.
+elektronik_devre_karti,plastic,230,138,322,varsayim,VARSAYIM,PC kartı verisi (S2) vekil.
+elektronik_devre_karti,silver,0.9,0.54,1.26,varsayim,VARSAYIM,PC kartı verisi (S2) vekil.
+elektronik_devre_karti,gold,0.2,0.12,0.28,varsayim,VARSAYIM,PC kartı verisi (S2) vekil.
+elektronik_devre_karti,palladium,0.08,0.048,0.112,varsayim,VARSAYIM,PC kartı verisi (S2) vekil.
+diger,copper,50,10,100,varsayim,VARSAYIM,Yaklaşık değer.
+diger,iron,100,30,200,varsayim,VARSAYIM,Yaklaşık değer.
+diger,aluminium,30,0,60,varsayim,VARSAYIM,Yaklaşık değer.
+diger,plastic,600,400,800,varsayim,VARSAYIM,Yaklaşık değer.
+diger,gold,0.01,0,0.03,varsayim,VARSAYIM,Yaklaşık değer.
