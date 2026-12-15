@@ -1,0 +1,5 @@
+code,name,place,lat,lon,weight
+KN-01,Kipa AVM,"İstanbul yolu, gölet yanı",40.8635,26.6384,35
+KN-02,Bendis AVM,"Çevre yolu, güney girişi",40.8415,26.6271,30
+KN-03,Topaloğlu Köftecisi,Şehir merkezi,40.8528,26.6333,20
+KN-04,Yusuf Çapraz kampüsü,"Trakya Üniversitesi, Rasim Ergene Cd. yönü",40.8528,26.6498,15

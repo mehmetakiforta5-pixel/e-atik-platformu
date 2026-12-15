@@ -245,7 +245,7 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
 
 
 def deposit(session: Session, reading: SensorReading, user_id: int | None,
-            at: datetime | None = None) -> DepositResult:
+            at: datetime | None = None, machine_code: str | None = None) -> DepositResult:
     """Kararı verir, makine kaydını yazar; kabul edilirse e-atık kaydı oluşturup analiz eder.
 
     at: işlemin zamanı (otomatik simülasyon geçmiş günleri doldururken kullanır; yoksa şimdi).
@@ -258,6 +258,7 @@ def deposit(session: Session, reading: SensorReading, user_id: int | None,
         metal_detected=reading.metal_detected, scenario=reading.scenario, decision=res.decision,
         reasons="\n".join(res.reasons), value_low=res.value_low or None, net_value=res.net_value or None,
         payout=res.payout, operator_profit=res.operator_profit, reject_code=res.reject_code,
+        machine_code=machine_code,
     )
     if at is not None:
         dep.created_at = at
@@ -297,10 +298,12 @@ def citizen_balance(session: Session, name: str) -> float:
     ) or 0.0)
 
 
-def stats(session: Session, user_id: int | None = None) -> dict:
+def stats(session: Session, user_id: int | None = None, machine_code: str | None = None) -> dict:
     q = select(MachineDeposit)
     if user_id is not None:
         q = q.where(MachineDeposit.user_id == user_id)
+    if machine_code is not None:
+        q = q.where(MachineDeposit.machine_code == machine_code)
     deps = list(session.scalars(q))
     n = len(deps)
     return {
@@ -314,10 +317,13 @@ def stats(session: Session, user_id: int | None = None) -> dict:
     }
 
 
-def history(session: Session, user_id: int | None = None, limit: int = 50) -> list[MachineDeposit]:
+def history(session: Session, user_id: int | None = None, limit: int = 50,
+            machine_code: str | None = None) -> list[MachineDeposit]:
     q = select(MachineDeposit).order_by(MachineDeposit.created_at.desc()).limit(limit)
     if user_id is not None:
         q = q.where(MachineDeposit.user_id == user_id)
+    if machine_code is not None:
+        q = q.where(MachineDeposit.machine_code == machine_code)
     return list(session.scalars(q))
 
 
@@ -449,7 +455,7 @@ def _truth(session: Session, scenario: str, name: str, reading: SensorReading) -
 
 def visit(session: Session, user_id: int | None, scenario: str | None = None,
           category_code: str | None = None, rng: random.Random | None = None,
-          at: datetime | None = None, weights: dict | None = None) -> Visit:
+          at: datetime | None = None, weights: dict | None = None, machine_code: str | None = None) -> Visit:
     """Uydurma bir ziyaretçi gelir, makineye atık bırakır. Sonuç kaydedilir (işlem sahibi: giriş yapan kullanıcı)."""
     rng = rng or random.Random()
     if scenario is None:
@@ -461,7 +467,7 @@ def visit(session: Session, user_id: int | None, scenario: str | None = None,
     if scenario == "cok_sik":
         first = generate(session, "durust", category_code, rng=rng)
         first.citizen = name
-        deposit(session, first, user_id, at=at - timedelta(seconds=40) if at else None)  # ilk atık
+        deposit(session, first, user_id, at=at - timedelta(seconds=40) if at else None, machine_code=machine_code)
         reading = generate(session, "durust", first.category_code, rng=rng)
     elif scenario == "pil":
         reading = generate(session, "durust", "batarya_li_ion", rng=rng)
@@ -469,7 +475,7 @@ def visit(session: Session, user_id: int | None, scenario: str | None = None,
         reading = generate(session, scenario, category_code, rng=rng)
     reading.scenario = scenario
     reading.citizen = name
-    res = deposit(session, reading, user_id, at=at)
+    res = deposit(session, reading, user_id, at=at, machine_code=machine_code)
     return Visit(citizen=name, scenario=scenario, truth=_truth(session, scenario, name, reading), reading=reading,
                  result=res, declared_name=_category(session, reading.category_code).name_tr,
                  citizen_balance=citizen_balance(session, name))

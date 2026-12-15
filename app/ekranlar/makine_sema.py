@@ -134,7 +134,7 @@ def _show(a, b=0.97, attr="opacity", off="0", on="1"):
 
 
 # ------------------------------------------------------------------ şema
-def _svg(sc: dict | None) -> str:
+def _svg(sc: dict | None, code: str = "E-1") -> str:
     idle = sc is None
     s = [f'<svg viewBox="0 0 960 640" xmlns="http://www.w3.org/2000/svg" role="img" '
          f'aria-label="Akıllı toplama makinesi çalışma şeması">']
@@ -147,7 +147,7 @@ def _svg(sc: dict | None) -> str:
 </defs>""")
     s.append(f'<rect width="960" height="640" fill="{BG}"/><rect width="960" height="640" fill="url(#grid)"/>')
     s.append(f'<rect x="14" y="14" width="932" height="612" fill="none" stroke="{LINE}" stroke-width="1" opacity=".5"/>')
-    s.append(f'<text x="40" y="50" font-size="22" font-weight="800" letter-spacing="1" fill="{INK}">ECO-NOKTA E-1 · KESİT A-A</text>')
+    s.append(f'<text x="40" y="50" font-size="22" font-weight="800" letter-spacing="1" fill="{INK}">ECO-NOKTA {escape(code)} · KESİT A-A</text>')
     s.append(f'<text x="40" y="74" font-size="12" font-family="ui-monospace, Consolas, monospace" fill="{MUTED}">'
              'çalışma şeması · atık yolu turuncu · veri yolu mavi · ölçüler temsilidir</text>')
     chip = "MAKİNE BEKLİYOR" if idle else f"İŞLEM #{sc['id']}"
@@ -161,8 +161,8 @@ def _svg(sc: dict | None) -> str:
     g = ['<g filter="url(#glow)">']
     g.append(f'<rect x="40" y="100" width="600" height="500" rx="26" fill="url(#hatch)" stroke="{LINE}" stroke-width="1.6"/>')
     g.append(f'<path d="M40 144 V126 a26 26 0 0 1 26 -26 H614 a26 26 0 0 1 26 26 V144 Z" fill="#123563" stroke="{LINE}" stroke-width="1.6"/>')
-    g.append(f'<text x="64" y="128" font-size="14" font-weight="800" letter-spacing="2" fill="{LINE}">ECO-NOKTA E-1</text>')
-    g.append(f'<text x="216" y="128" font-size="12" fill="{LINE}" opacity=".75">akıllı e-atık toplama makinesi</text>')
+    g.append(f'<text x="64" y="128" font-size="14" font-weight="800" letter-spacing="2" fill="{LINE}">ECO-NOKTA {escape(code)}</text>')
+    g.append(f'<text x="252" y="128" font-size="12" fill="{LINE}" opacity=".75">akıllı e-atık toplama makinesi</text>')
     led_end = {"kabul": OK, "guvenli_bolme": AMBER, "red": RED}.get(None if idle else sc["decision_raw"], "#3F5B80")
     led = "" if idle else _anim("fill", [(0, "#3F5B80"), (0.12, "#3F5B80"), (0.14, AMBER), (0.68, AMBER),
                                          (0.70, led_end), (0.97, led_end), (1, "#3F5B80")])
@@ -335,7 +335,7 @@ def _svg(sc: dict | None) -> str:
     return "".join(s)
 
 
-def build_html(sc: dict | None) -> str:
+def build_html(sc: dict | None, code: str = "E-1") -> str:
     """Şemayı tek başına çalışan bir HTML sayfası olarak döndürür (st.iframe ile gösterilir)."""
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{{margin:0;background:{BG};font-family:system-ui,-apple-system,'Segoe UI',sans-serif}}
@@ -345,7 +345,7 @@ button{{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;border:1p
 background:#0E2A50;color:{INK};cursor:pointer}}
 button:hover{{border-color:{CYAN}}}
 </style></head><body>
-{_svg(sc)}
+{_svg(sc, code)}
 <div class="bar"><button onclick="var s=document.querySelector('svg');s.setCurrentTime(0);s.unpauseAnimations()">Tekrar oynat</button>
 <button onclick="var s=document.querySelector('svg');if(s.animationsPaused()){{s.unpauseAnimations();this.textContent='Durdur'}}else{{s.pauseAnimations();this.textContent='Devam'}}">Durdur</button></div>
 </body></html>"""

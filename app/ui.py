@@ -62,8 +62,42 @@ div[class*="st-key-tile_"] button div {{ white-space: normal; overflow: visible;
 div[class*="st-key-tile_"] button > div {{ justify-content: flex-start; width: 100%; }}
 div[class*="st-key-tile_"] button span[data-testid="stIconMaterial"] {{ font-size: 28px; margin-right: 6px; }}
 .muted {{ color: {muted}; font-size: 0.9rem; }}
+.menu-label {{ font-size: 12px; font-weight: 800; letter-spacing: 2px; color: var(--primary-color, #1B6B43); }}
+.live-dot {{ display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #2FBF71;
+  margin-right: 4px; animation: livedot 1.4s ease-in-out infinite; vertical-align: middle; }}
+@keyframes livedot {{ 50% {{ opacity: .25; }} }}
+.new-badge {{ background: #2FBF71; color: #fff; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 9px;
+  animation: newfade 15s linear forwards; }}
+@keyframes newfade {{ 0% {{ opacity: 1; }} 80% {{ opacity: 1; }} 100% {{ opacity: .35; }} }}
+div.st-key-quickadd {{ min-height: 104px; border-radius: 14px !important; border-style: dashed !important;
+  border-color: {border} !important; background: {bg}; }}
 .big-decision {{ font-size: 1.6rem; font-weight: 700; margin: 0.2rem 0 0.4rem; }}
 </style>""", unsafe_allow_html=True)
+
+
+_NO_TRANSLATE = """<script>
+// Sayfa Türkçedir: tarayıcının otomatik çevirisi sayfayı bozmasın (React "removeChild" hatasına yol açıyordu).
+try {
+  var d = window.parent.document, h = d.documentElement;
+  h.setAttribute("lang", "tr"); h.setAttribute("translate", "no"); h.classList.add("notranslate");
+  if (!d.querySelector('meta[name="google"]')) {
+    var m = d.createElement("meta"); m.name = "google"; m.content = "notranslate"; d.head.appendChild(m);
+  }
+} catch (e) {}
+</script>"""
+
+
+def no_translate() -> None:
+    """Tarayıcıya 'bu sayfa Türkçe, çevirme' der (otomatik çeviri arayüzü bozuyordu)."""
+    if st.session_state.get("_no_translate_done"):
+        return
+    st.session_state._no_translate_done = True
+    if hasattr(st, "iframe"):
+        st.iframe(_NO_TRANSLATE, height=1)
+    else:  # eski sürümler
+        import streamlit.components.v1 as components
+
+        components.html(_NO_TRANSLATE, height=0)
 
 
 # ------------------------------------------------------------------ gezinme

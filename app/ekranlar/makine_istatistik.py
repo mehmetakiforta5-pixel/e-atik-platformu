@@ -28,15 +28,21 @@ def render() -> None:
                 "Makineye gelen atıklardan hesaplanır. Veriler simülasyondur; değerler yaklaşık tahmindir.",
                 icon="query_stats")
     primary = THEMES[current_theme()]["primaryColor"]
+    ms = autosim.machines()
+    opts = ["hepsi"] + [m["code"] for m in ms]
+    sel = st.selectbox("Makine", opts, key="mistat_makine",
+                       format_func=lambda c: "Tüm makineler (Keşan)" if c == "hepsi"
+                       else f"{c} · {autosim.get_machine(c)['name']}")
+    mc = None if sel == "hepsi" else sel
     with get_session() as s:
         autosim.ensure_history(s)
-        prof = machine_stats.profit_summary(s)
-        daily = machine_stats.daily_series(s, 30)
-        fraud = machine_stats.fraud_stats(s, 30)
-        levels = autosim.bin_levels(s)
-        env = machine_stats.environment(s, 30)
-        fc = machine_stats.forecast(s, 7)
-        heat = machine_stats.heatmap(s, 28)
+        prof = machine_stats.profit_summary(s, machine=mc)
+        daily = machine_stats.daily_series(s, 30, machine=mc)
+        fraud = machine_stats.fraud_stats(s, 30, machine=mc)
+        levels = [b for m in ms if mc in (None, m["code"]) for b in autosim.bin_levels(s, m["code"])]
+        env = machine_stats.environment(s, 30, machine=mc)
+        fc = machine_stats.forecast(s, 7, machine=mc)
+        heat = machine_stats.heatmap(s, 28, machine=mc)
 
     tabs = st.tabs([":material/payments: Kâr-zarar", ":material/gpp_maybe: Hile ve güvenlik",
                     ":material/inventory_2: Bölmeler", ":material/eco: Çevresel etki",
@@ -96,15 +102,15 @@ def render() -> None:
         for b in levels:
             with st.container(border=True):
                 pct = min(b["ratio"], 1.0)
-                st.markdown(f"**{b['label']}** · {num(b['kg'], 1)} / {num(b['capacity_kg'], 0)} kg · {b['items']} atık")
+                st.markdown(f"**{b['machine']} · {b['label']}** · {num(b['kg'], 1)} / {num(b['capacity_kg'], 0)} kg · {b['items']} atık")
                 st.progress(pct, text=f"%{pct * 100:.0f} dolu")
                 if b["alert"]:
                     st.warning("%80'in üzerinde dolu: boşaltma gerekli.", icon=":material/warning:")
                 last = b["last_emptied"].strftime("%d.%m.%Y %H:%M") if b["last_emptied"] else "henüz boşaltılmadı"
                 st.caption(f"Son boşaltma: {last}")
-                if is_admin() and st.button("Boşalt", key=f"ist_bosalt_{b['key']}", icon=":material/delete_sweep:"):
+                if is_admin() and st.button("Boşalt", key=f"ist_bosalt_{b['machine']}_{b['key']}", icon=":material/delete_sweep:"):
                     with get_session() as s:
-                        r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id)
+                        r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id, machine_code=b["machine"])
                     st.toast(f"{r['items']} atık boşaltıldı; {r['materials']} materyal hareketlere işlendi.")
                     st.rerun()
         st.caption("Simülasyonda toplama ekibi, %85'i geçen bölmeyi gün sonunda boşaltır. Boşaltılan atıkların tahmini "

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ewaste import config
 from ewaste.models import Material, MachineDeposit, RecordMaterial
-from ewaste.services import machine
+from ewaste.services import machine as msvc
 
 WEEKDAYS_TR = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 DECISION_TR = {"kabul": "Kabul", "guvenli_bolme": "Güvenli bölme", "red": "Red"}
@@ -22,20 +22,22 @@ def _f(x: float) -> str:
     return f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def deposits_df(session: Session, since: datetime | None = None) -> pd.DataFrame:
+def deposits_df(session: Session, since: datetime | None = None, machine: str | None = None) -> pd.DataFrame:
     q = select(MachineDeposit)
     if since is not None:
         q = q.where(MachineDeposit.created_at >= since)
+    if machine:
+        q = q.where(MachineDeposit.machine_code == machine)
     rows = [{
         "id": d.id, "zaman": d.created_at, "kisi": d.citizen_name or (d.user.username if d.user else "—"),
         "otomatik": d.user_id is None and d.citizen_name is not None,
         "tur_kodu": d.declared_category.code, "tur": d.declared_category.name_tr, "agirlik_g": d.weight_g,
         "senaryo": d.scenario, "karar": d.decision, "ret_kodu": d.reject_code or (None if d.decision != "red" else "diger"),
         "brut_deger": d.value_low or 0.0, "net_deger": d.net_value or 0.0, "odeme": d.payout or 0.0,
-        "kar": d.operator_profit or 0.0, "record_id": d.record_id,
+        "kar": d.operator_profit or 0.0, "record_id": d.record_id, "makine": d.machine_code,
     } for d in session.scalars(q)]
     df = pd.DataFrame(rows, columns=["id", "zaman", "kisi", "otomatik", "tur_kodu", "tur", "agirlik_g", "senaryo",
-                                     "karar", "ret_kodu", "brut_deger", "net_deger", "odeme", "kar", "record_id"])
+                                     "karar", "ret_kodu", "brut_deger", "net_deger", "odeme", "kar", "record_id", "makine"])
     if not df.empty:
         df["zaman"] = pd.to_datetime(df["zaman"])
         df["gun"] = df["zaman"].dt.date
@@ -45,10 +47,10 @@ def deposits_df(session: Session, since: datetime | None = None) -> pd.DataFrame
 
 
 # ------------------------------------------------------------------ kâr-zarar
-def profit_summary(session: Session, today: date | None = None) -> dict:
+def profit_summary(session: Session, today: date | None = None, machine: str | None = None) -> dict:
     """Bugün / son 7 gün / son 30 gün için işletme hesabı."""
     today = today or date.today()
-    df = deposits_df(session, datetime.combine(today - timedelta(days=29), time()))
+    df = deposits_df(session, datetime.combine(today - timedelta(days=29), time()), machine)
     out = {}
     for key, days in (("bugun", 1), ("hafta", 7), ("ay", 30)):
         start = today - timedelta(days=days - 1)
@@ -65,11 +67,11 @@ def profit_summary(session: Session, today: date | None = None) -> dict:
     return out
 
 
-def daily_series(session: Session, days: int = 30, today: date | None = None) -> pd.DataFrame:
+def daily_series(session: Session, days: int = 30, today: date | None = None, machine: str | None = None) -> pd.DataFrame:
     """Günlük: ziyaret, kabul, red, ödeme, kâr, kabul edilen kg (boş günler 0)."""
     today = today or date.today()
     start = today - timedelta(days=days - 1)
-    df = deposits_df(session, datetime.combine(start, time()))
+    df = deposits_df(session, datetime.combine(start, time()), machine)
     if not df.empty:  # veri, istenen dönemden sonra başladıysa boş günleri gösterme
         start = max(start, df["gun"].min())
     idx = pd.date_range(start, today, freq="D").date
@@ -87,22 +89,22 @@ def daily_series(session: Session, days: int = 30, today: date | None = None) ->
 
 
 # ------------------------------------------------------------------ hile ve güvenlik
-def fraud_stats(session: Session, days: int = 30, today: date | None = None) -> dict:
+def fraud_stats(session: Session, days: int = 30, today: date | None = None, machine: str | None = None) -> dict:
     today = today or date.today()
-    df = deposits_df(session, datetime.combine(today - timedelta(days=days - 1), time()))
+    df = deposits_df(session, datetime.combine(today - timedelta(days=days - 1), time()), machine)
     if df.empty:
         return {"islem": 0, "red": 0, "red_orani": 0.0, "suphe": 0, "suphe_orani": 0.0, "onlenen_odeme": 0.0,
                 "nedenler": pd.DataFrame(columns=["neden", "adet", "tur"])}
     red = df[df["karar"] == "red"]
-    fraud = red[red["ret_kodu"].isin(machine.FRAUD_CODES)]
+    fraud = red[red["ret_kodu"].isin(msvc.FRAUD_CODES)]
     # Önlenen ödeme: hileli atık kabul edilseydi, o türün ortalama ödemesi kadar para çıkacaktı (yaklaşık)
     acc = df[df["karar"] == "kabul"]
     avg_by_type = acc.groupby("tur_kodu")["odeme"].mean() if not acc.empty else pd.Series(dtype=float)
     overall = float(acc["odeme"].mean()) if not acc.empty else 0.0
     prevented = float(sum(avg_by_type.get(t, overall) for t in fraud["tur_kodu"]))
     reasons = (red.groupby("ret_kodu").size().rename("adet").reset_index()
-               .assign(neden=lambda x: x["ret_kodu"].map(lambda c: machine.REJECT_LABELS.get(c, "Diğer")),
-                       tur=lambda x: x["ret_kodu"].map(lambda c: "Hile şüphesi" if c in machine.FRAUD_CODES
+               .assign(neden=lambda x: x["ret_kodu"].map(lambda c: msvc.REJECT_LABELS.get(c, "Diğer")),
+                       tur=lambda x: x["ret_kodu"].map(lambda c: "Hile şüphesi" if c in msvc.FRAUD_CODES
                                                        else "Değersiz / veri yok"))
                .sort_values("adet", ascending=False)[["neden", "adet", "tur"]])
     return {"islem": int(len(df)), "red": int(len(red)), "red_orani": len(red) / len(df),
@@ -119,13 +121,15 @@ def _factors() -> dict[str, float]:
         return {r["material_code"]: float(r["kg_co2e_per_kg"]) for r in csv.DictReader(f)}
 
 
-def environment(session: Session, days: int = 30, today: date | None = None) -> dict:
+def environment(session: Session, days: int = 30, today: date | None = None, machine: str | None = None) -> dict:
     """Kabul edilen atıklardaki geri kazanılabilir metal miktarı ve kaçınılan birincil üretim emisyonu (yaklaşık)."""
     today = today or date.today()
     since = datetime.combine(today - timedelta(days=days - 1), time())
-    rec_ids = [d.record_id for d in session.scalars(
-        select(MachineDeposit).where(MachineDeposit.created_at >= since, MachineDeposit.decision == "kabul",
-                                     MachineDeposit.record_id.is_not(None)))]
+    dq = select(MachineDeposit).where(MachineDeposit.created_at >= since, MachineDeposit.decision == "kabul",
+                                      MachineDeposit.record_id.is_not(None))
+    if machine:
+        dq = dq.where(MachineDeposit.machine_code == machine)
+    rec_ids = [d.record_id for d in session.scalars(dq)]
     factors = _factors()
     by_mat: dict[str, dict] = {}
     if rec_ids:
@@ -146,14 +150,15 @@ def environment(session: Session, days: int = 30, today: date | None = None) -> 
 
 
 # ------------------------------------------------------------------ tahmin
-def forecast(session: Session, days_ahead: int = 7, history: int = 28, today: date | None = None) -> dict:
+def forecast(session: Session, days_ahead: int = 7, history: int = 28, today: date | None = None,
+             machine: str | None = None) -> dict:
     """Gelecek günler için basit istatistiksel tahmin.
 
     Yöntem: son 14 günün ortalaması (seviye) × haftanın gününe göre katsayı (son 4 haftadan).
     Belirsizlik bandı: günlük değerlerin standart sapması. Bugün yarım olduğundan hesaba katılmaz.
     """
     today = today or date.today()
-    hist = daily_series(session, history + 1, today)
+    hist = daily_series(session, history + 1, today, machine)
     hist = hist[hist["gun"] < today].copy()
     future_days = [today + timedelta(days=i) for i in range(days_ahead)]
     if hist.empty or hist["islem"].sum() == 0:
@@ -176,10 +181,10 @@ def forecast(session: Session, days_ahead: int = 7, history: int = 28, today: da
 
 
 # ------------------------------------------------------------------ yoğunluk
-def heatmap(session: Session, days: int = 28, today: date | None = None) -> pd.DataFrame:
+def heatmap(session: Session, days: int = 28, today: date | None = None, machine: str | None = None) -> pd.DataFrame:
     """Haftanın günü × saat: ortalama ziyaret (o gün sayısına bölünmüş)."""
     today = today or date.today()
-    df = deposits_df(session, datetime.combine(today - timedelta(days=days - 1), time()))
+    df = deposits_df(session, datetime.combine(today - timedelta(days=days - 1), time()), machine)
     hours = list(range(0, 24))
     table = pd.DataFrame(0.0, index=WEEKDAYS_TR, columns=hours)
     if df.empty:
@@ -194,8 +199,10 @@ def heatmap(session: Session, days: int = 28, today: date | None = None) -> pd.D
 
 
 # ------------------------------------------------------------------ canlı akış
-def feed(session: Session, limit: int = 8) -> list[dict]:
+def feed(session: Session, limit: int = 8, machine: str | None = None) -> list[dict]:
     q = select(MachineDeposit).order_by(MachineDeposit.created_at.desc(), MachineDeposit.id.desc()).limit(limit)
+    if machine:
+        q = q.where(MachineDeposit.machine_code == machine)
     out = []
     for d in session.scalars(q):
         who = d.citizen_name or (d.user.username if d.user else "Bir kullanıcı")
@@ -209,7 +216,7 @@ def feed(session: Session, limit: int = 8) -> list[dict]:
         elif d.decision == "guvenli_bolme":
             text, kind = f"{short} {item} bıraktı, güvenli bölmeye alındı (ödemesiz)", "pil"
         else:
-            reason = machine.REJECT_LABELS.get(d.reject_code, "reddedildi").lower()
+            reason = msvc.REJECT_LABELS.get(d.reject_code, "reddedildi").lower()
             text, kind = f"{short} {item} beyan etti, reddedildi: {reason}", "red"
-        out.append({"zaman": d.created_at, "metin": text, "tur": kind, "id": d.id})
+        out.append({"zaman": d.created_at, "metin": text, "tur": kind, "id": d.id, "makine": d.machine_code})
     return out

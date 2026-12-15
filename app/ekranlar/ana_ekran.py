@@ -7,12 +7,12 @@ from ewaste.db import get_session
 from ewaste.ai import classifier
 from ewaste.services import ServiceError, assistant, autosim, machine, machine_stats, records, stats
 from ewaste.units import format_grams
-from ui import THEMES, current_theme, go, is_admin, money, num, scope_user_id
+from ui import CUR, THEMES, current_theme, go, is_admin, money, num, scope_user_id
 
 # (sayfa anahtarı, ikon, başlık, açıklama, yalnız yönetici?)
 TILES = [
     ("ekle", "add_circle", "Ekle", "Cihaz, parça veya doğrudan materyal", False),
-    ("toplama", "recycling", "Akıllı Toplama Noktası", "Makine simülasyonu: tart, kontrol et, öde", False),
+    ("toplama", "map", "Akıllı Toplama Noktaları", "Keşan haritası, makineleri canlı izle", False),
     ("mistat", "query_stats", "Toplama noktası istatistikleri", "Kâr, hile, çevre, tahmin, yoğunluk", False),
     ("kayitlar", "list_alt", "Kayıtlar", "Analiz, değer ve öneriler", False),
     ("analiz", "monitoring", "Analiz paneli", "Grafikler, eğilim, veri kalitesi", False),
@@ -42,24 +42,28 @@ def _guess_kind(name: str) -> str:
 
 @st.fragment(run_every=3)
 def _live_feed() -> None:
-    """Toplama noktasından canlı akış: makine birkaç saniyede bir yeni ziyaretçi alır."""
+    """Toplama noktalarından canlı akış: makinelere birkaç saniyede bir yeni ziyaretçi gelir."""
+    from datetime import datetime
+
     with get_session() as s:
         t = autosim.tick(s)
-        items = machine_stats.feed(s, 5)
+        items = machine_stats.feed(s, 7)
     icon = {"ok": ":material/check_circle:", "pil": ":material/battery_alert:", "red": ":material/block:"}
     color = {"ok": "green", "pil": "orange", "red": "red"}
     with st.container(border=True):
-        c1, c2 = st.columns([4, 1], vertical_alignment="center")
-        c1.markdown(f"**:material/sensors: Toplama noktasından canlı** · bugün {t.today_done} işlem"
-                    + ("" if t.auto else " · otomatik ziyaretçiler kapalı"))
-        if c2.button("Makineyi izle", key="feed_go", icon=":material/visibility:", type="tertiary"):
+        c1, c2 = st.columns([3, 1], vertical_alignment="center")
+        c1.markdown(f'<span class="live-dot"></span> **Toplama noktalarından canlı** · bugün {t.today_done} işlem'
+                    + ("" if t.auto else " · otomatik ziyaretçiler kapalı"), unsafe_allow_html=True)
+        if c2.button("Haritada izle", key="feed_go", icon=":material/map:", type="tertiary"):
             go("toplama")
         if not items:
             st.caption("Henüz işlem yok; ilk ziyaretçi birkaç saniye içinde gelecek.")
         for it in items:
-            ago = _ago(it["zaman"])
-            st.markdown(f":{color[it['tur']]}[{icon[it['tur']]}] {it['metin']} "
-                        f'<span class="muted">· {ago}</span>', unsafe_allow_html=True)
+            new = (datetime.now() - it["zaman"]).total_seconds() < 15
+            badge = '<span class="new-badge">YENİ</span> ' if new else ""
+            st.markdown(f":{color[it['tur']]}[{icon[it['tur']]}] {badge}{it['metin']} "
+                        f'<span class="muted">· {it["makine"] or ""} · {_ago(it["zaman"])}</span>',
+                        unsafe_allow_html=True)
 
 
 def _ago(t) -> str:
@@ -84,6 +88,7 @@ def render() -> None:
         alerts = stats.alerts(s, scope)
         bal = machine.balance(s, uid)
         mstats = machine.stats(s, None)
+        bins = [b for m in autosim.machines() for b in autosim.bin_levels(s, m["code"]) if b["alert"]]
 
     # ---------- üst bant
     left, right = st.columns([3, 2], vertical_alignment="center")
@@ -97,69 +102,71 @@ def render() -> None:
                     f'<span class="muted">{"Yönetici" if is_admin() else "Kullanıcı"}</span>',
                     unsafe_allow_html=True)
         if c2.button("Çıkış yap", icon=":material/logout:", width="stretch"):
-            for k in ("user_id", "username", "role", "page", "chat", "selected_record"):
+            for k in ("user_id", "username", "role", "page", "chat", "selected_record", "tn_makine"):
                 st.session_state.pop(k, None)
             st.rerun()
 
-    # ---------- hızlı ekleme
-    with st.container(border=True):
-        with st.form("hizli_ekle", border=False):
-            c1, c2 = st.columns([4, 1], vertical_alignment="bottom")
-            name = c1.text_input("Bugün hangi atığı kaydediyoruz?",
-                                 placeholder="Atığın adını yaz, yapay zekâ kategorisini önersin (örn. Samsung Galaxy A52)")
-            if c2.form_submit_button("Ekle", type="primary", icon=":material/arrow_forward:", width="stretch"):
-                go("ekle", ekle_ad=name, ekle_tur=_guess_kind(name))
-
-    _live_feed()
+    # ---------- menü (en üstte)
+    st.markdown('<span class="menu-label">MENÜ</span>', unsafe_allow_html=True)
+    tiles = [t for t in TILES if is_admin() or not t[4]]
+    cells = tiles + [None]  # son hücre: hızlı ekleme
+    for row in range(0, len(cells), 4):
+        cols = st.columns(4)
+        for col, tile in zip(cols, cells[row:row + 4]):
+            if tile is None:
+                with col.container(border=True, key="quickadd"):
+                    with st.form("hizli_ekle", border=False):
+                        name = st.text_input("Hızlı ekle", placeholder="Atığın adını yaz…", label_visibility="collapsed")
+                        if st.form_submit_button("Hızlı ekle", icon=":material/add:", width="stretch"):
+                            go("ekle", ekle_ad=name, ekle_tur=_guess_kind(name))
+                continue
+            key, icon, title, desc, _admin = tile
+            if col.button(f"**{title}**  \n{desc}", key=f"tile_{key}", icon=f":material/{icon}:", width="stretch"):
+                go(key)
 
     # ---------- göstergeler
     k = st.columns(4)
     k[0].metric("Kayıtlı atık", summ["kayit_sayisi"], help=f"Toplam adet: {summ['toplam_adet']}", border=True)
     k[1].metric("Toplam ağırlık", f"{num(summ['toplam_agirlik_kg'])} kg",
                 help=f"Tartılmış: {num(summ['tartilmis_agirlik_kg'])} kg", border=True)
-    k[2].metric("Brüt materyal değeri", money(summ["brut_deger"]),
+    k[2].metric("Brüt materyal değeri", f"{num(summ['brut_deger'], 0)} {CUR}",
                 help="Teorik içerik × en güncel fiyat. Kâr değildir.", border=True)
     if is_admin():
-        k[3].metric("İşletme kârı (simülasyon)", money(mstats["isletme_kari"]),
-                    help=f"Toplama noktasında {mstats['islem']} işlem, %{mstats['kabul_orani'] * 100:.0f} kabul",
+        k[3].metric("İşletme kârı (simülasyon)", f"{num(mstats['isletme_kari'], 0)} {CUR}",
+                    help=f"Toplama noktalarında {mstats['islem']} işlem, %{mstats['kabul_orani'] * 100:.0f} kabul",
                     border=True)
     else:
-        k[3].metric("Toplama noktası", f"{mstats['kabul']} kabul / {mstats['red']} red", border=True)
+        k[3].metric("Toplama noktaları", f"{mstats['kabul']} kabul / {mstats['red']} red", border=True)
 
-    # ---------- kutucuklar
-    st.subheader("Ne yapmak istiyorsun?", anchor=False)
-    tiles = [t for t in TILES if is_admin() or not t[4]]
-    for row in range(0, len(tiles), 4):
-        cols = st.columns(4)
-        for col, (key, icon, title, desc, _admin) in zip(cols, tiles[row:row + 4]):
-            if col.button(f"**{title}**  \n{desc}", key=f"tile_{key}", icon=f":material/{icon}:", width="stretch"):
-                go(key)
-
-    # ---------- grafik + uyarılar
-    g, a = st.columns([3, 2])
-    with g, st.container(border=True):
-        st.markdown("**Materyal bazında miktar**")
-        if totals.empty:
-            st.caption("Henüz analiz edilmiş kayıt yok. Bir atık ekleyince grafik dolacak.")
-        else:
-            top = totals.head(8)
-            long = top.melt(id_vars="materyal", value_vars=["tahmin_g", "olcum_g"], var_name="tür", value_name="gram")
-            long["tür"] = long["tür"].map({"tahmin_g": "Tahmin", "olcum_g": "Ölçüm"})
-            fig = px.bar(long, x="gram", y="materyal", color="tür", orientation="h", log_x=True,
-                         category_orders={"materyal": list(top["materyal"])},
-                         color_discrete_map={"Tahmin": THEMES[current_theme()]["primaryColor"], "Ölçüm": "#E8772E"})
-            fig.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0), legend_title_text="",
-                              xaxis_title="gram (logaritmik)", yaxis_title="")
-            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-            st.caption("Logaritmik eksen: altın gibi küçük miktarlar da görünsün diye.")
-    with a, st.container(border=True):
-        st.markdown("**Dikkat gerektirenler**")
-        icon = {"yuksek": ":material/error:", "orta": ":material/warning:", "bilgi": ":material/info:"}
-        if not alerts:
-            st.caption("Şu an dikkat gerektiren bir durum yok.")
-        for al in alerts[:5]:
-            st.markdown(f"{icon[al['level']]} **{al['title']}**  \n"
-                        f'<span class="muted">{al["text"]}</span>', unsafe_allow_html=True)
+    # ---------- alt: solda canlı akış, sağda grafik + uyarılar
+    left, right = st.columns([7, 5], gap="medium")
+    with left:
+        _live_feed()
+    with right:
+        with st.container(border=True):
+            st.markdown("**Materyal bazında miktar**")
+            if totals.empty:
+                st.caption("Henüz analiz edilmiş kayıt yok.")
+            else:
+                top = totals.head(6)
+                long = top.melt(id_vars="materyal", value_vars=["tahmin_g", "olcum_g"], var_name="tür", value_name="gram")
+                long["tür"] = long["tür"].map({"tahmin_g": "Tahmin", "olcum_g": "Ölçüm"})
+                fig = px.bar(long, x="gram", y="materyal", color="tür", orientation="h", log_x=True,
+                             category_orders={"materyal": list(top["materyal"])},
+                             color_discrete_map={"Tahmin": THEMES[current_theme()]["primaryColor"], "Ölçüm": "#E8772E"})
+                fig.update_layout(height=230, margin=dict(l=0, r=0, t=6, b=0), legend_title_text="",
+                                  legend=dict(orientation="h", y=1.15, x=0), xaxis_title="gram (log)", yaxis_title="")
+                st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+        with st.container(border=True):
+            st.markdown("**Dikkat gerektirenler**")
+            icon = {"yuksek": ":material/error:", "orta": ":material/warning:", "bilgi": ":material/info:"}
+            items = [{"level": "orta", "title": f"{b['machine']} {b['label'].lower()} %{min(b['ratio'], 1) * 100:.0f} dolu",
+                      "text": "Boşaltma gerekli (Akıllı Toplama Noktası › makine › Boşalt)."} for b in bins] + alerts
+            if not items:
+                st.caption("Şu an dikkat gerektiren bir durum yok.")
+            for al in items[:4]:
+                st.markdown(f"{icon[al['level']]} **{al['title']}**  \n"
+                            f'<span class="muted">{al["text"]}</span>', unsafe_allow_html=True)
 
     # ---------- asistan
     with st.container(border=True):

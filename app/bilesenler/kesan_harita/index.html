@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<!-- Keşan toplama noktaları haritası: Streamlit özel bileşeni.
+     Harita kütüphanesi Leaflet (BSD-2, LEAFLET_LICENSE) bu klasörde durur; internetten yalnızca harita
+     görüntüleri (Esri / OpenStreetMap) gelir. Makineye tıklanınca seçilen makine Python'a gönderilir. -->
+<link rel="stylesheet" href="./leaflet.css">
+<script src="./leaflet.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: transparent; }
+  #wrap { position: relative; border-radius: 16px; overflow: hidden; border: 1.5px solid var(--line); }
+  #map { width: 100%; }
+  :root { --g: #1B6B43; --ink: #17221C; --muted: #4F5E55; --line: #DCE5DE; --card: #FFFFFF; --warn: #C27A12; }
+  body.koyu { --g: #6FD3A2; --ink: #E6EEEA; --muted: #9DB0A7; --line: #26372F; --card: #13201C; }
+  .styles { position: absolute; z-index: 800; top: 12px; right: 12px; display: flex; gap: 4px; background: var(--card);
+            border: 1.5px solid var(--line); border-radius: 10px; padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .styles button { font: inherit; font-size: 12px; padding: 5px 9px; border-radius: 7px; border: none; background: transparent; color: var(--ink); cursor: pointer; }
+  .styles button.on { background: var(--g); color: #fff; font-weight: 700; }
+  body.koyu .styles button.on { color: #0C1412; }
+  .msg { position: absolute; z-index: 900; left: 50%; top: 56px; transform: translateX(-50%); background: #FFF4E5; color: #7A4A12;
+         border: 1.5px solid #C27A12; border-radius: 10px; padding: 8px 14px; font-size: 13px; display: none; }
+  .pin { position: relative; width: 34px; height: 44px; }
+  .pin .ping { position: absolute; left: 5px; top: 30px; width: 24px; height: 24px; border-radius: 50%; background: var(--c);
+               animation: ping 2s ease-out infinite; transform: translate(0, -50%); }
+  @keyframes ping { 0% { transform: translate(0, -50%) scale(.6); opacity: .6; } 100% { transform: translate(0, -50%) scale(2.6); opacity: 0; } }
+  .pin svg { position: absolute; left: 0; top: 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .pin .plus { position: absolute; left: 28px; top: -12px; white-space: nowrap; background: #fff; border: 1.5px solid var(--c); color: var(--c);
+               font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; opacity: 0; pointer-events: none; }
+  .pin .plus.show { animation: plus 2.6s ease-out; }
+  @keyframes plus { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+  .pin-label { background: rgba(255,255,255,.92); border: none; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.18); font-weight: 800;
+               font-size: 12px; color: #17221C; padding: 2px 7px; }
+  .pin-label::before { display: none; }
+  .leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.5; color: #17221C; }
+  .open { display: inline-block; margin-top: 8px; background: #1B6B43; color: #fff !important; border: none; border-radius: 12px;
+          padding: 5px 14px; font: inherit; font-weight: 700; font-size: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="map"></div>
+  <div class="styles" id="styles"></div>
+  <div class="msg" id="msg">Harita görüntüleri yüklenemedi. İnternet bağlantısını kontrol edin veya başka bir görünüm seçin.</div>
+</div>
+<script>
+(function () {
+  function send(type, data) { window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data || {}), "*"); }
+  var ESRI = "Harita: &copy; Esri, HERE, Garmin, &copy; OpenStreetMap katkıda bulunanlar";
+  var esri = function (path, maxZoom) {
+    return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/" + path + "/MapServer/tile/{z}/{y}/{x}",
+                       { maxZoom: maxZoom || 19, attribution: ESRI });
+  };
+  var STYLES = {
+    "Klasik": function () { return esri("World_Street_Map"); },
+    "OpenStreetMap": function () {
+      return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> katkıda bulunanlar' });
+    },
+    "Açık sade": function () { return L.layerGroup([esri("Canvas/World_Light_Gray_Base", 16), esri("Canvas/World_Light_Gray_Reference", 16)]); },
+    "Koyu": function () { return L.layerGroup([esri("Canvas/World_Dark_Gray_Base", 16), esri("Canvas/World_Dark_Gray_Reference", 16)]); },
+    "Uydu": function () {
+      return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Uydu: &copy; Esri, Maxar, Earthstar Geographics" });
+    }
+  };
+  var map = null, layer = null, styleName = null, markers = {}, lastIds = {}, data = [], fitted = false, okTiles = 0, badTiles = 0;
+
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function watch(l) {
+    var ls = l.getLayers ? l.getLayers() : [l];
+    ls.forEach(function (t) {
+      t.on("tileload", function () { okTiles++; document.getElementById("msg").style.display = "none"; });
+      t.on("tileerror", function () { badTiles++; if (badTiles > 6 && okTiles === 0) document.getElementById("msg").style.display = "block"; });
+    });
+  }
+  function setStyle(name) {
+    if (!STYLES[name]) name = "Klasik";
+    if (layer) map.removeLayer(layer);
+    okTiles = 0; badTiles = 0;
+    layer = STYLES[name](); watch(layer); layer.addTo(map); styleName = name; store("kesan_harita_stil", name);
+    document.querySelectorAll("#styles button").forEach(function (b) { b.classList.toggle("on", b.textContent === name); });
+  }
+  function color(m) { return m.alert ? "#C27A12" : "#1B6B43"; }
+  function pinHtml(m) {
+    var c = color(m);
+    return '<div class="pin" style="--c:' + c + '"><span class="ping"></span>' +
+      '<svg width="34" height="44" viewBox="-17 -42 34 44"><path d="M0 0 C -14 -16 -16 -24 -16 -30 a16 16 0 0 1 32 0 c0 6 -2 14 -16 30Z" fill="' + c + '" stroke="#fff" stroke-width="2.5"/>' +
+      '<circle cx="0" cy="-30" r="9" fill="#fff"/><path d="M-4 -33 h8 l-1 8 h-6z M-5 -34 h10" stroke="' + c + '" stroke-width="1.8" fill="none"/></svg>' +
+      '<span class="plus" id="plus-' + m.code + '">+1 atık</span></div>';
+  }
+  function popup(m) {
+    var last = "";
+    if (m.last) {
+      var res = m.last.decision === "kabul" ? m.last.payout.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL aldı"
+              : (m.last.decision === "guvenli_bolme" ? "güvenli bölme" : "reddedildi");
+      last = "<br>Son: " + m.last.who + ", " + m.last.item.toLowerCase() + " · " + res;
+    }
+    return "<b>" + m.code + " · " + m.name + "</b><br>" + m.place + "<br>Bugün <b>" + m.today + "</b> işlem · bölme %" +
+      Math.round(m.fill * 100) + " dolu" + last + '<br><button class="open" data-code="' + m.code + '">Makineyi aç →</button>';
+  }
+  function open(code) { send("streamlit:setComponentValue", { value: { code: code, nonce: Date.now() }, dataType: "json" }); }
+
+  function render(args) {
+    data = args.machines || [];
+    document.body.classList.toggle("koyu", args.theme === "koyu");
+    var h = args.height || 560;
+    document.getElementById("map").style.height = h + "px";
+    if (!map) {
+      map = L.map("map", { zoomControl: true, scrollWheelZoom: true });
+      var names = Object.keys(STYLES), box = document.getElementById("styles");
+      names.forEach(function (n) { var b = document.createElement("button"); b.textContent = n; b.onclick = function () { setStyle(n); }; box.appendChild(b); });
+      setStyle(store("kesan_harita_stil") || (args.theme === "koyu" ? "Koyu" : "Klasik"));
+      map.on("popupopen", function (e) {
+        var btn = e.popup.getElement().querySelector(".open");
+        if (btn) btn.onclick = function () { open(btn.getAttribute("data-code")); };
+      });
+    }
+    data.forEach(function (m) {
+      var mk = markers[m.code];
+      if (!mk) {
+        mk = L.marker([m.lat, m.lon], { icon: L.divIcon({ html: pinHtml(m), className: "", iconSize: [34, 44], iconAnchor: [17, 42], popupAnchor: [0, -40] }) })
+          .addTo(map).bindPopup(popup(m))
+          .bindTooltip(m.code + " · " + m.name, { permanent: true, direction: m.label_left ? "left" : "right",
+                                                   offset: m.label_left ? [-16, -24] : [16, -24], className: "pin-label" });
+        markers[m.code] = mk;
+      }
+      if (mk._renk === undefined) { mk._renk = color(m); } else {
+        if (mk._renk !== color(m)) mk.setIcon(L.divIcon({ html: pinHtml(m), className: "", iconSize: [34, 44], iconAnchor: [17, 42], popupAnchor: [0, -40] }));
+        mk.setPopupContent(popup(m));
+        if (mk.isPopupOpen()) { var btn = mk.getPopup().getElement().querySelector(".open"); if (btn) btn.onclick = function () { open(m.code); }; }
+        mk._renk = color(m);
+      }
+      if (lastIds[m.code] !== undefined && m.last_id !== lastIds[m.code]) {
+        setTimeout(function () { var p = document.getElementById("plus-" + m.code); if (p) { p.classList.remove("show"); void p.offsetWidth; p.classList.add("show"); } }, 30);
+      }
+      lastIds[m.code] = m.last_id;
+    });
+    if (!fitted && data.length) {
+      map.fitBounds(L.latLngBounds(data.map(function (m) { return [m.lat, m.lon]; })).pad(0.35));
+      fitted = true;
+    }
+    send("streamlit:setFrameHeight", { height: h + 4 });
+    setTimeout(function () { map.invalidateSize(); }, 50);
+  }
+
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "streamlit:render") render(e.data.args || {});
+  });
+  send("streamlit:componentReady", { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>

@@ -36,7 +36,7 @@ from ekranlar import (  # noqa: E402
     veritabani,
     yonetim,
 )
-from ui import apply_theme, inject_css, is_admin, show_error  # noqa: E402
+from ui import apply_theme, inject_css, is_admin, no_translate, show_error  # noqa: E402
 
 st.set_page_config(page_title="E-Atık Geri Kazanım", page_icon=":material/recycling:", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -137,11 +137,13 @@ ensure_ready()
 if "user_id" not in st.session_state:
     apply_theme("acik")
     inject_css()
+    no_translate()
     login_page()
     st.stop()
 
 apply_theme(st.session_state.get("theme", "acik"))
 inject_css()
+no_translate()
 
 page = st.session_state.get("page", "ana")
 if page == "yonetim" and not is_admin():

@@ -2,7 +2,7 @@
 
 Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür verisiyle** materyal bileşiminin tahmin edildiği, geri kazanılabilir materyallerin ekonomik değerinin hesaplandığı ve sonuçların panelde raporlandığı, tamamen Python ile yazılmış bir platform.
 
-> Bu depo bir üniversite öğrenci projesidir (v0.4). Tüm tutarlar **Türk lirası (TL)** cinsindendir.
+> Bu depo bir üniversite öğrenci projesidir (v0.5). Tüm tutarlar **Türk lirası (TL)** cinsindendir.
 
 ## Temel ilkeler
 
@@ -16,17 +16,18 @@ Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür veri
 
 ## Özellikler
 
-- **Ana ekran:** her şeye kutucuklardan ulaşılır (sol menü yok); özet göstergeler, materyal grafiği, "dikkat gerektirenler" listesi ve asistan
+- **Ana ekran:** menü kutucukları en üstte (sol menü yok, hızlı ekleme de bir kutucuk); altında özet göstergeler, solda toplama noktalarından **canlı akış** (yeni gelen "YENİ" etiketiyle), sağda materyal grafiği ve "dikkat gerektirenler", en altta asistan
 - **Açık / koyu tema:** her kullanıcı Ayarlar'dan seçer, seçimi hesabına kaydedilir
 - **Ekle:** üç tür giriş: **cihaz** (telefon, laptop…), **parça** (kablo, devre kartı, batarya…) veya doğrudan **materyal** (örn. 500 g bakır). Marka ve model sorulmaz
-- **Akıllı Toplama Noktası (simülasyon):** halka açık bir toplama makinesinin yazılım simülasyonu. Sistem **kendi kendine yaşar**: uydurma isimli ziyaretçiler uygulama açıkken birkaç saniyede bir gelip atık bırakır, sistemin istatistikleri bu "dışarıdan gelen" atıklardan oluşur (elle giriş de yapılabilir).
-  - **Her gün farklı sayıda ziyaretçi** gelir (ortalama 20; bir gün 10, başka gün 40 olabilir, hafta sonu daha kalabalık). Ortalama, Yönetim › Toplama noktası bölümünden değiştirilir.
+- **Akıllı Toplama Noktaları (simülasyon) · Keşan / Edirne:** sayfa **gerçek Keşan haritasıyla** açılır (OpenStreetMap / Esri; sürüklenir, yakınlaştırılır; Klasik, OpenStreetMap, Açık sade, Koyu ve Uydu görünümleri). Şehrin işlek noktalarında **4 makine** vardır: KN-01 Kipa AVM, KN-02 Bendis AVM, KN-03 Topaloğlu Köftecisi, KN-04 Yusuf Çapraz kampüsü. Bir makineye tıklayınca o makinenin canlı görünümü açılır. Konumlar yaklaşıktır ve `data/machines.csv` dosyasından değiştirilebilir. Harita kütüphanesi (Leaflet) projenin içindedir; harita görüntüleri için internet gerekir.
+  - Sistem **kendi kendine yaşar**: uygulama açıkken makinelere **durmadan** yeni ve farklı isimli ziyaretçiler gelir (1x hızda 5–20 saniyede bir, rastgele). Sistemin istatistikleri bu "dışarıdan gelen" atıklardan oluşur (elle giriş de yapılabilir).
+  - Geçmiş günlerde **her gün farklı sayıda ziyaretçi** gelmiştir (ortalama 20; bir gün 10, başka gün 40 olabilir, hafta sonu daha kalabalık). Ortalama, Yönetim › Toplama noktası bölümünden değiştirilir.
   - İlk açılışta **son 4 haftanın verisi** üretilir; sistem önceden beri çalışıyormuş gibi görünür. Uygulama günlerce kapalı kalırsa aradaki günler de doldurulur.
   - **Çalışan makine şeması** (mavi baskı teknik çizim): son işlenen atık giriş kapağından bölmelere kadar canlandırılır; sensörlerden kontrol kartına (yapay zekâ modeli) akan veri, metal sinyali, kameranın tanıma çerçevesi ve canlı parça listesi gösterilir. Altında **"Atık makinenin içinde ne yaşıyor?"** bölümü vardır.
   - Makine kötüye kullanımı (taş koyma, ağırlık hilesi, yanlış beyan, kısa sürede tekrar atık) yakalamaya çalışır, pili ödemesiz güvenli bölmeye alır, kabul ettiği atık için tahminin **alt sınırı** üzerinden, işletme kâr payı düşülerek **sanal bakiye (TL)** öder.
-  - **Simülasyon hızı** (1x, 5x, 20x), **bölme doluluk seviyesi** ve %80 üzerinde boşaltma uyarısı. Boşaltılan atıkların tahmini materyalleri Materyal hareketlerine "makine" kanalıyla işlenir.
+  - **Simülasyon hızı** (1x, 5x, 20x), her makinenin kendi **bölme doluluk seviyesi** ve %80 üzerinde boşaltma uyarısı. Boşaltılan atıkların tahmini materyalleri Materyal hareketlerine "makine" kanalıyla işlenir.
 - **Ana ekranda canlı akış:** "Az önce Ayşe K. 0,8 kg kablo bıraktı, 12,40 TL aldı" gibi satırlar
-- **Toplama noktası istatistikleri:** kâr-zarar (bugün / 7 gün / 30 gün), hile ve güvenlik (red nedenleri, önlenen yersiz ödeme), bölmeler, **çevresel etki** (kaçınılan CO₂, kaynak: Nuss & Eckelman 2014), **gelecek hafta tahmini** (hareketli ortalama + haftalık desen) ve gün × saat **yoğunluk haritası**
+- **Toplama noktası istatistikleri** (tüm makineler veya tek makine): kâr-zarar (bugün / 7 gün / 30 gün), hile ve güvenlik (red nedenleri, önlenen yersiz ödeme), bölmeler, **çevresel etki** (kaçınılan CO₂, kaynak: Nuss & Eckelman 2014), **gelecek hafta tahmini** (hareketli ortalama + haftalık desen) ve gün × saat **yoğunluk haritası**
 - **Asistan:** "En değerli materyal hangisi?", "Bakır fiyatı ne?", "Atığım neden reddedildi?" gibi soruları sistemin kendi verisinden cevaplar; anahtar gerektirmez. İsteğe bağlı Gemini bağlantısıyla serbest sorular da cevaplanır. Asistan **kayıt yapmaz** (bu, ayrı geliştirilecek doğal dil projesinin konusudur)
 - **E-atık kaydı:** ad, kategori, adet, ağırlık (tartıldı mı?), durum, tarih
 - **Yapay zekâ ile kategori önerisi:** TF-IDF + lojistik regresyon (scikit-learn). Emin olmadığında kullanıcıdan onay ister. Kullanıcı onayları yeni eğitim verisi olur.

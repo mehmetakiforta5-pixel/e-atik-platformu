@@ -13,9 +13,10 @@ from ewaste.models import DEPOSIT_DECISIONS, Material, RecordMaterial
 from ewaste.services import ServiceError, autosim, machine, records
 from ewaste.services import settings as cfg
 from ewaste.units import format_grams
-from ui import CARD, CUR, THEMES, current_theme, is_admin, money, num, page_header, show_error
+from ui import CARD, CUR, THEMES, current_theme, go, is_admin, money, num, page_header, show_error
 
 from ekranlar import makine_sema
+from ekranlar.kesan_harita import kesan_harita
 
 NOT_EWASTE_LABEL = "Elektronik olmayan nesne"
 SHORT_LABELS = {"durust": "Dürüst", "kamera_emin_degil": "Kamera emin değil", "tas": "Taş koyma",
@@ -46,68 +47,123 @@ def _reset_sensors(ranges: dict) -> None:
 
 
 def render() -> None:
-    page_header("Akıllı Toplama Noktası",
-                "Bu bir SİMÜLASYONDUR: gerçek makine yok. Uydurma isimli ziyaretçiler kendiliğinden gelir ve makineye "
-                "atık bırakır; makine tartar, kamera ve metal sensörüyle kontrol eder, atığı kabul eder veya geri verir. "
-                "Sistemin istatistikleri bu işlemlerden oluşur.",
-                icon="recycling")
+    code = st.session_state.get("tn_makine")
+    if code and code in {m["code"] for m in autosim.machines()}:
+        _machine_view(code)
+    else:
+        _map_view()
+
+
+def _controls(show_label: bool = True) -> None:
+    """Otomatik ziyaretçi ve hız ayarı (tüm makineler için ortak)."""
+    with get_session() as s:
+        auto, speed = autosim.is_auto(s), autosim.speed(s)
+    c1, c2 = st.columns([2, 3], vertical_alignment="center")
+    if is_admin():
+        on = c1.toggle("Otomatik ziyaretçiler", value=auto, help="Kapalıysa makinelere yeni ziyaretçi gelmez.")
+        if on != auto:
+            with get_session() as s:
+                autosim.set_auto(s, on)
+            st.rerun()
+    else:
+        c1.markdown("**Otomatik ziyaretçiler:** " + ("açık" if auto else "kapalı"))
+    sp = c2.segmented_control("Simülasyon hızı", autosim.SPEEDS, default=speed, format_func=lambda x: f"{x}x",
+                              key="tn_hiz", label_visibility="visible" if show_label else "collapsed",
+                              help="1x: 5–20 saniyede bir yeni ziyaretçi. 20x: saniyede birkaç ziyaretçi.")
+    if sp and sp != speed:
+        with get_session() as s:
+            autosim.set_speed(s, int(sp))
+        st.rerun()
+
+
+# ------------------------------------------------------------------ 1) harita görünümü
+def _map_view() -> None:
+    page_header("Akıllı Toplama Noktaları · Keşan / Edirne",
+                "Bu bir SİMÜLASYONDUR: gerçek makine yok. Şehrin 4 işlek noktasındaki makinelere uydurma isimli "
+                "ziyaretçiler durmadan atık bırakır. Bir makineye tıkla, içini canlı izle.", icon="map")
+    with st.container(border=True):
+        _controls()
+    _map_live()
+
+
+@st.fragment(run_every=3)
+def _map_live() -> None:
+    with get_session() as s:
+        t = autosim.tick(s)
+        ov = autosim.machine_overview(s)
+    left, right = st.columns([3, 1.25], gap="medium")
+    with left:
+        val = kesan_harita(ov, current_theme(), height=560)
+        if val and val.get("nonce") != st.session_state.get("tn_harita_nonce"):
+            st.session_state.tn_harita_nonce = val.get("nonce")
+            st.session_state.tn_makine = val.get("code")
+            st.rerun(scope="app")
+        st.caption("Harita görüntüleri internetten yüklenir (Esri / OpenStreetMap). Makine konumları yaklaşıktır; "
+                   "data/machines.csv dosyasından değiştirilebilir.")
+    with right:
+        st.markdown(f"**Makineler** · bugün toplam **{t.today_done}** işlem"
+                    + ("" if t.auto else "  \n:orange[otomatik ziyaretçiler kapalı]"))
+        for m in ov:
+            with st.container(border=True):
+                dot = ":orange[●]" if m["alert"] else ":green[●]"
+                st.markdown(f"{dot} **{m['code']} · {m['name']}**  \n"
+                            f'<span class="muted">{m["place"]} · bugün {m["today"]} işlem</span>', unsafe_allow_html=True)
+                st.progress(min(m["fill"], 1.0), text=f"{m['fill_label']} %{min(m['fill'], 1.0) * 100:.0f} dolu"
+                            + (" · boşaltma gerekli" if m["alert"] else ""))
+                if st.button("Makineyi aç", key=f"ac_{m['code']}", icon=":material/arrow_forward:", width="stretch"):
+                    st.session_state.tn_makine = m["code"]
+                    st.rerun(scope="app")
+
+
+# ------------------------------------------------------------------ 2) makine görünümü
+def _machine_view(code: str) -> None:
+    m = autosim.get_machine(code)
+    b1, b2, _ = st.columns([1.2, 1.2, 5])
+    if b1.button("Haritaya dön", icon=":material/map:", type="tertiary"):
+        st.session_state.tn_makine = None
+        st.rerun()
+    if b2.button("Ana ekran", icon=":material/arrow_back:", type="tertiary", key="back_home_m"):
+        st.session_state.tn_makine = None
+        go("ana")
+    st.header(f":material/recycling: {m['code']} · {m['name']}", anchor=False)
+    st.markdown(f'<span class="muted">{m["place"]} · Keşan / Edirne · Simülasyon: ziyaretçiler ve isimler uydurmadır.</span>',
+                unsafe_allow_html=True)
+    ms = autosim.machines()
+    pick = st.segmented_control("Makine", [x["code"] for x in ms], default=code, key=f"tn_sec_{code}",
+                                format_func=lambda c: f"{c} · {autosim.get_machine(c)['name']}", label_visibility="collapsed")
+    if pick and pick != code:
+        st.session_state.tn_makine = pick
+        st.rerun()
     uid = st.session_state.user_id
     with get_session() as s:
         cats = [c for c in records.list_categories(s) if c.min_weight_kg is not None]
         names = {c.code: c.name_tr for c in cats}
         ranges = {c.code: (c.min_weight_kg, c.max_weight_kg, c.typical_weight_kg) for c in cats}
         kar = cfg.get(s, "kar_payi")
-        auto, speed = autosim.is_auto(s), autosim.speed(s)
-
-    # ---------- kontrol çubuğu
     with st.container(border=True):
-        c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="center")
-        if is_admin():
-            on = c1.toggle("Otomatik ziyaretçiler", value=auto, help="Kapalıysa yeni ziyaretçi gelmez.")
-            if on != auto:
-                with get_session() as s:
-                    autosim.set_auto(s, on)
-                st.rerun()
-        else:
-            c1.markdown("**Otomatik ziyaretçiler:** " + ("açık" if auto else "kapalı"))
-        sp = c2.segmented_control("Simülasyon hızı", autosim.SPEEDS, default=speed, format_func=lambda x: f"{x}x",
-                                  key="tn_hiz", help="1x: yaklaşık 12 saniyede bir ziyaretçi. 20x: saniyede birkaç.")
-        if sp and sp != speed:
-            with get_session() as s:
-                autosim.set_speed(s, int(sp))
-            st.rerun()
-        if is_admin() and c3.button("Bugüne +10 ziyaretçi", icon=":material/group_add:", width="stretch",
-                                    help="Gösterim için bugünün ziyaretçi sayısını artırır."):
-            with get_session() as s:
-                autosim.add_extra(s, date.today(), 10)
-            st.rerun()
-
-    with st.expander("Senaryoyu kendin seç (ziyaretçi gönder)"):
-        _manual_visit(uid, names)
+        _controls()
+    with st.expander("Senaryoyu kendin seç (bu makineye ziyaretçi gönder)"):
+        _manual_visit(uid, names, code)
     with st.expander("Elle sensör girişi (atığı kendin at)"):
-        _manual_form(uid, names, ranges)
+        _manual_form(uid, names, ranges, code)
     if is_admin():
         _bulk_test()
-
-    _live(uid, kar)
+    _live(uid, kar, code)
 
 
 @st.fragment(run_every=3)
-def _live(uid: int, kar: float) -> None:
-    """Her 3 saniyede bir: zamanı gelen ziyaretçileri makineye gönderir ve şemayı son işlemle günceller."""
+def _live(uid: int, kar: float, code: str) -> None:
+    """Her 3 saniyede bir: zamanı gelen ziyaretçileri makinelere gönderir ve şemayı bu makinenin son işlemiyle günceller."""
     with get_session() as s:
         t = autosim.tick(s)
-        dep = autosim.latest_deposit(s)
+        dep = autosim.latest_deposit(s, code)
         sc = _scene(s, dep) if dep else None
-        levels = autosim.bin_levels(s)
+        levels = autosim.bin_levels(s, code)
+        today = autosim.visitors_on(s, date.today(), code)
 
-    st.progress(min(t.today_done / t.today_planned, 1.0) if t.today_planned else 0.0,
-                text=f"Bugün makineye {t.today_done} işlem geldi · bugün beklenen ziyaretçi: yaklaşık {t.today_planned}"
-                     f" · hız {t.speed}x" + ("" if t.auto else " · otomatik ziyaretçiler kapalı"))
-    if t.auto and t.today_done >= t.today_planned:
-        st.caption("Bugünün ziyaretçileri tamamlandı; yarın yeni ziyaretçiler gelecek. Her gün farklı sayıda kişi gelir.")
-
-    _embed(makine_sema.build_html(sc), height=680)
+    st.markdown(f"**Bugün bu makineye {today} işlem geldi** · tüm makinelerde {t.today_done} · hız {t.speed}x"
+                + ("" if t.auto else " · :orange[otomatik ziyaretçiler kapalı]"))
+    _embed(makine_sema.build_html(sc, code), height=680)
     left, right = st.columns([3, 2], gap="medium")
     with left, st.container(border=True):
         if sc is None:
@@ -115,8 +171,8 @@ def _live(uid: int, kar: float) -> None:
         else:
             _dep_story(sc, kar)
     with right:
-        _bins(levels)
-    _history(uid)
+        _bins(levels, code)
+    _history(uid, code)
 
     if sc is not None:
         st.markdown("#### Atık makinenin içinde ne yaşıyor?")
@@ -159,7 +215,7 @@ def _dep_story(sc: dict, kar: float) -> None:
     st.caption("Değerler yaklaşık tahmindir; ödeme sanal bakiyedir, gerçek para değildir.")
 
 
-def _bins(levels: list[dict]) -> None:
+def _bins(levels: list[dict], code: str) -> None:
     for b in levels:
         with st.container(border=True):
             pct = min(b["ratio"], 1.0)
@@ -169,15 +225,15 @@ def _bins(levels: list[dict]) -> None:
                 st.warning("Bölme %80'in üzerinde dolu: boşaltma gerekli.", icon=":material/warning:")
             last = b["last_emptied"].strftime("%d.%m.%Y %H:%M") if b["last_emptied"] else "henüz boşaltılmadı"
             st.caption(f"Son boşaltma: {last}")
-            if is_admin() and st.button("Boşalt", key=f"bosalt_{b['key']}", icon=":material/delete_sweep:"):
+            if is_admin() and st.button("Boşalt", key=f"bosalt_{code}_{b['key']}", icon=":material/delete_sweep:"):
                 with get_session() as s:
-                    r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id)
+                    r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id, machine_code=code)
                 st.toast(f"{b['label']} boşaltıldı: {r['items']} atık, {num(r['kg'], 1)} kg. "
                          f"{r['materials']} materyal hareketlere giriş olarak işlendi.")
                 st.rerun()
 
 
-def _manual_visit(uid: int, names: dict) -> None:
+def _manual_visit(uid: int, names: dict, code: str) -> None:
     st.caption("Belirli bir senaryoyu hemen görmek için kendin bir ziyaretçi gönder (otomatik ziyaretçilerden bağımsız).")
     c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="bottom")
     sc_opts = ["rastgele"] + list(machine.VISIT_SCENARIOS)
@@ -191,7 +247,7 @@ def _manual_visit(uid: int, names: dict) -> None:
             with get_session() as s:
                 v = machine.visit(s, uid, None if scenario == "rastgele" else scenario,
                                   None if cat_choice == "rastgele" or scenario == "pil" else cat_choice,
-                                  rng=random.Random())
+                                  rng=random.Random(), machine_code=code)
             st.success(f"{v.citizen} geldi. Şemada izleyebilirsin. Simülasyonda gerçekte olan: {v.truth}")
         except ServiceError as e:
             show_error(e)
@@ -207,7 +263,7 @@ def _embed(html: str, height: int) -> None:
         components.html(html, height=height)
 
 
-def _manual_form(uid: int, names: dict, ranges: dict) -> None:
+def _manual_form(uid: int, names: dict, ranges: dict, code: str) -> None:
     st.session_state.setdefault("tn_tur", "cep_telefonu" if "cep_telefonu" in names else next(iter(names)))
     st.session_state.setdefault("tn_agirlik", 150.0)
     st.session_state.setdefault("tn_kamera", st.session_state.tn_tur)
@@ -235,7 +291,7 @@ def _manual_form(uid: int, names: dict, ranges: dict) -> None:
             st.session_state.tn_guven, st.session_state.tn_metal, st.session_state.pop("tn_senaryo", None))
         try:
             with get_session() as s:
-                st.session_state.tn_sonuc = machine.deposit(s, reading, uid)
+                st.session_state.tn_sonuc = machine.deposit(s, reading, uid, machine_code=code)
             st.rerun()
         except ServiceError as e:
             show_error(e)
@@ -278,9 +334,9 @@ def _show_result(res: machine.DepositResult, kar: float) -> None:
         st.caption("Değerler yaklaşık tahmindir; ödeme sanal bakiyedir, gerçek para değildir.")
 
 
-def _history(uid: int) -> None:
+def _history(uid: int, code: str) -> None:
     with get_session() as s:
-        hist = machine.history(s, None, limit=15)
+        hist = machine.history(s, None, limit=15, machine_code=code)
         rows = [{
             "No": d.id, "Tarih": d.created_at.strftime("%d.%m %H:%M"),
             "Kişi": d.citizen_name or (d.user.username if d.user else "—"),
@@ -288,8 +344,8 @@ def _history(uid: int) -> None:
             f"Ödeme ({CUR})": d.payout, "Gerekçe": d.reasons.replace("\n", " "),
             "Senaryo (simülasyon)": machine.VISIT_SCENARIOS.get(d.scenario, "elle girildi") if d.scenario else "elle girildi",
         } for d in hist]
-        st_ = machine.stats(s, None)
-    st.markdown("#### Son işlemler")
+        st_ = machine.stats(s, None, machine_code=code)
+    st.markdown("#### Bu makinenin son işlemleri")
     k = st.columns(4)
     k[0].metric("Toplam işlem", st_["islem"])
     k[1].metric("Kabul oranı", f"%{st_['kabul_orani'] * 100:.0f}")

@@ -37,9 +37,9 @@ DEFS = {d.key: d for d in [
     SettingDef("ortalama_gunluk_ziyaretci", "Günlük ortalama ziyaretçi (simülasyon)", 20, 1, 500,
                "Otomatik simülasyonda bir günde gelen ortalama kişi sayısı. Her gün bu sayının çevresinde "
                "değişir (bazı günler yarısı, bazı günler iki katı); hafta sonları biraz daha kalabalıktır."),
-    SettingDef("kapasite_degerli_kg", "Değerli atık bölmesi kapasitesi (kg)", 250, 1, 10000,
-               "Bölme bu ağırlığa ulaşınca dolu sayılır; %80'i geçince boşaltma uyarısı verilir."),
-    SettingDef("kapasite_pil_kg", "Pil bölmesi kapasitesi (kg)", 6, 0.5, 1000,
+    SettingDef("kapasite_degerli_kg", "Değerli atık bölmesi kapasitesi (kg)", 120, 1, 10000,
+               "Her makinenin değerli atık bölmesi bu ağırlığa ulaşınca dolu sayılır; %80'i geçince boşaltma uyarısı verilir."),
+    SettingDef("kapasite_pil_kg", "Pil bölmesi kapasitesi (kg)", 3, 0.5, 1000,
                "Güvenli pil bölmesinin kapasitesi."),
     SettingDef("kamera_esigi", "Kamera güven eşiği", 0.60, 0.0, 1.0,
                "Kamera bu güvenin üstünde farklı bir şey görürse beyan ile uyuşmazlık sayılır."),
