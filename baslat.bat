@@ -3,20 +3,29 @@ chcp 65001 >nul
 cd /d "%~dp0"
 title E-Atik Platformu
 
-where python >nul 2>nul
-if errorlevel 1 (
+REM Python'u bul: once "py" baslaticisi, sonra "python" denenir.
+REM (Microsoft Store'un sahte "python" kisayolu --version testinde basarisiz olur, bu yuzden atlanir.)
+set "PY="
+py -3 --version >nul 2>nul && set "PY=py -3"
+if not defined PY (
+    python --version >nul 2>nul && set "PY=python"
+)
+if not defined PY (
     echo.
     echo [HATA] Python bulunamadi.
-    echo python.org/downloads adresinden Python 3.11 veya 3.12 indirip kurun.
-    echo Kurulumda "Add python.exe to PATH" kutusunu MUTLAKA isaretleyin.
+    echo python.org/downloads adresinden Python 3.12 indirip kurun.
+    echo Kurulumun ilk ekraninda "Add python.exe to PATH" kutusunu MUTLAKA isaretleyin.
+    echo Kurduktan sonra VS Code'u tamamen kapatip yeniden acin.
     echo.
     pause
     exit /b 1
 )
+echo Python bulundu:
+%PY% --version
 
 if not exist ".venv\Scripts\python.exe" (
     echo [1/3] Sanal ortam olusturuluyor...
-    python -m venv .venv
+    %PY% -m venv .venv
     if errorlevel 1 goto hata
 )
 
