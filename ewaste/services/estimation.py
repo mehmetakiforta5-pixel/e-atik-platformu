@@ -225,6 +225,9 @@ def estimate_record(session: Session, record_id: int, save: bool = True) -> Esti
         for rm in list(record.materials):
             if rm.value_type == "tahmin":
                 record.materials.remove(rm)  # delete-orphan sayesinde veritabanından da silinir
+            else:  # ölçüm: geri kazanım oranı değişmiş olabilir, güncelle
+                rate = rm.material.recovery_rate
+                rm.recoverable_g = rm.quantity_g * rate if rate is not None else None
         session.flush()
         for row in new_rows:
             record.materials.append(row)

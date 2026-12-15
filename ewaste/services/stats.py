@@ -79,7 +79,10 @@ def materials_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=cols)
 
 
-def transactions_df(session: Session) -> pd.DataFrame:
+def transactions_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
+    q = select(MaterialTransaction).order_by(MaterialTransaction.created_at.desc())
+    if user_id is not None:
+        q = q.where(MaterialTransaction.user_id == user_id)
     rows = [{
         "islem_id": t.id,
         "materyal": t.material.name_tr,
@@ -92,7 +95,7 @@ def transactions_df(session: Session) -> pd.DataFrame:
         "ham_metin": t.raw_text,
         "not": t.note,
         "tarih": t.created_at,
-    } for t in session.scalars(select(MaterialTransaction).order_by(MaterialTransaction.created_at.desc()))]
+    } for t in session.scalars(q)]
     cols = ["islem_id", "materyal", "yon", "miktar_g", "girilen_miktar", "girilen_birim", "deger_turu", "kanal",
             "ham_metin", "not", "tarih"]
     return pd.DataFrame(rows, columns=cols)
@@ -127,6 +130,12 @@ def material_totals(session: Session, user_id: int | None = None) -> pd.DataFram
     return pivot[cols].sort_values("toplam_g", ascending=False).reset_index(drop=True)
 
 
+def _safe_sum(series) -> float:
+    """Boş veya tamamen eksik (NaN) sütunda 0 döndürür."""
+    total = series.sum(min_count=1)
+    return 0.0 if pd.isna(total) else float(total)
+
+
 def summary(session: Session, user_id: int | None = None) -> dict:
     """Panelin üst kısmındaki özet göstergeler ve VERİ KALİTESİ ölçütleri."""
     rdf = records_df(session, user_id)
@@ -137,10 +146,10 @@ def summary(session: Session, user_id: int | None = None) -> dict:
     return {
         "kayit_sayisi": n,
         "toplam_adet": int(rdf["adet"].sum()) if n else 0,
-        "toplam_agirlik_kg": float(rdf["agirlik_kg"].sum(min_count=1) or 0) if n else 0.0,
+        "toplam_agirlik_kg": _safe_sum(rdf["agirlik_kg"]) if n else 0.0,
         "tartilmis_agirlik_kg": float(rdf.loc[rdf["agirlik_kaynagi"] == "Tartıldı", "agirlik_kg"].sum()) if n else 0.0,
         "agirligi_bilinmeyen_kayit": int(rdf["agirlik_kg"].isna().sum()) if n else 0,
-        "brut_deger": float(totals["brut_deger"].sum(min_count=1) or 0) if not totals.empty else 0.0,
+        "brut_deger": _safe_sum(totals["brut_deger"]) if not totals.empty else 0.0,
         "para_birimi": config.CURRENCY,
         "tehlikeli_madde_g": float(mdf.loc[mdf["tehlikeli"], "miktar_g"].sum()) if not mdf.empty else 0.0,
         "kritik_hammadde_g": float(mdf.loc[mdf["kritik_hammadde"], "miktar_g"].sum()) if not mdf.empty else 0.0,

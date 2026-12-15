@@ -16,7 +16,7 @@ INSTANCE_DIR = BASE_DIR / "instance"  # veritabanı dosyası burada durur (GitHu
 
 # Varsayılan: proje içinde SQLite dosyası. PostgreSQL'e geçmek için yalnızca bu adresi değiştirin:
 #   EWASTE_DATABASE_URL=postgresql+psycopg://kullanici:sifre@localhost/ewaste
-DATABASE_URL = os.getenv("EWASTE_DATABASE_URL", f"sqlite:///{INSTANCE_DIR / 'ewaste.db'}")
+DATABASE_URL = os.getenv("EWASTE_DATABASE_URL", f"sqlite:///{(INSTANCE_DIR / 'ewaste.db').as_posix()}")
 
 # Ekonomik hesaplarda kullanılan tek para birimi. Fiyatlar bu birimde girilmelidir.
 CURRENCY = os.getenv("EWASTE_CURRENCY", "EUR")

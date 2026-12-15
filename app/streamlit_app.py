@@ -214,7 +214,6 @@ def page_new_record() -> None:
     with get_session() as s:
         cats = records.list_categories(s)
     cat_names = {c.code: c.name_tr for c in cats}
-    cat_weight = {c.code: c.typical_weight_kg for c in cats}
 
     name = st.text_input("Atığın adı *", placeholder="örn. Samsung Galaxy A52, laptop şarj aleti")
 
@@ -230,9 +229,14 @@ def page_new_record() -> None:
         (st.success if suggestion.is_confident else st.warning)(f"🤖 {suggestion.message}  \nOlasılıklar: {probs}")
 
     codes = list(cat_names)
-    default_idx = codes.index(suggestion.best.category_code) if suggestion and suggestion.is_confident else 0
+    confident = suggestion is not None and suggestion.is_confident
+    # Model emin değilse kategori BOŞ başlar: kullanıcı bilinçli seçim yapmalı
+    # (aksi halde listedeki ilk kategori yanlışlıkla kaydedilip modele yanlış öğretilebilir)
+    options = codes if confident else [""] + codes
+    default_idx = codes.index(suggestion.best.category_code) if confident else 0
     with st.form("new_record"):
-        category = st.selectbox("Kategori *", codes, index=default_idx, format_func=lambda c: cat_names[c])
+        category = st.selectbox("Kategori *", options, index=default_idx,
+                                format_func=lambda c: cat_names.get(c, "— Kategori seçin —"))
         c1, c2, c3 = st.columns(3)
         brand = c1.text_input("Marka")
         model = c2.text_input("Model")
@@ -246,28 +250,35 @@ def page_new_record() -> None:
         submitted = st.form_submit_button("Kaydet ve analiz et")
 
     if submitted:
+        if not category:
+            st.error("⚠️ Lütfen bir kategori seçin.")
+            return
+        if weight_known and weight <= 0:
+            st.error("⚠️ 'Ağırlığı biliyorum' işaretli ama ağırlık 0. Ağırlığı girin veya işareti kaldırın.")
+            return
+        if measured and not weight_known:
+            st.error("⚠️ 'Tartıldı' işaretlemek için önce 'Ağırlığı biliyorum' kutusunu işaretleyip ağırlığı girin.")
+            return
         try:
-            ai_used = suggestion is not None and suggestion.is_confident and category == suggestion.best.category_code
+            ai_used = confident and category == suggestion.best.category_code
             with get_session() as s:
                 rec = records.create_record(
                     s, name=name, category_code=category, user_id=st.session_state.user_id, brand=brand,
                     model=model, quantity=int(quantity),
-                    weight_kg=weight if weight_known and weight > 0 else None,
-                    weight_is_measured=measured and weight_known and weight > 0, notes=notes,
+                    weight_kg=weight if weight_known else None,
+                    weight_is_measured=measured and weight_known, notes=notes,
                     category_method="yapay_zeka_onayli" if ai_used else "kullanici",
                 )
-                if ai_used or suggestion is not None:
-                    # Kullanıcının seçtiği kategori, modelin öğrenmesi için geri bildirimdir
+                if suggestion is not None:
+                    # Kullanıcının bilinçli seçtiği kategori, modelin öğrenmesi için geri bildirimdir
                     records.confirm_category(s, rec.id, category, learn=True)
                 res = estimation.estimate_record(s, rec.id)
                 rec_id = rec.id
             st.success(f"Kayıt oluşturuldu (#{rec_id}).")
-            if not weight_known and cat_weight.get(category) is None:
-                st.warning("Bu kategori için ortalama ağırlık yok; miktar hesaplamak için ağırlık girmelisiniz.")
             for w in res.warnings:
                 st.warning(w)
             st.session_state.selected_record = rec_id
-            st.info("Ayrıntılar için **Kayıtlarım** sayfasına gidin.")
+            st.info("Ayrıntılar için **Kayıtlar** sayfasına gidin.")
         except (ServiceError, UnitError) as e:
             show_error(e)
 
@@ -508,7 +519,7 @@ def page_transactions() -> None:
             except (ServiceError, UnitError) as e:
                 show_error(e)
 
-    st.subheader("Özet ve karşılaştırma")
+    st.subheader("Özet ve karşılaştırma (tüm sistem)")
     c = st.columns(3)
     start = c[0].date_input("Başlangıç", date.today() - timedelta(days=30))
     end = c[1].date_input("Bitiş", date.today())
@@ -522,7 +533,7 @@ def page_transactions() -> None:
         if len(chosen) >= 2:
             st.plotly_chart(px.bar(df, x="Materyal", y="Net (g)"), width="stretch")
     with get_session() as s:
-        st.dataframe(stats.transactions_df(s), width="stretch", hide_index=True)
+        st.dataframe(stats.transactions_df(s, scope_user_id()), width="stretch", hide_index=True)
 
 
 def page_reports() -> None:

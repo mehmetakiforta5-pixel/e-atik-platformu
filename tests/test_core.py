@@ -151,3 +151,24 @@ def test_record_validation(session):
         records.create_record(session, "x", "cep_telefonu", weight_is_measured=True)
     with pytest.raises(ServiceError):
         records.create_record(session, "x", "olmayan_kategori")
+
+
+def test_summary_has_no_nan_when_weights_unknown(session):
+    """Hata düzeltmesi: ağırlığı bilinmeyen kayıtlar panelde 'nan kg' göstermemeli."""
+    import math
+    from ewaste.services import stats
+    records.create_record(session, "ağırlıksız pil", "batarya_li_ion")
+    s = stats.summary(session)
+    assert not math.isnan(s["toplam_agirlik_kg"])
+    assert not math.isnan(s["brut_deger"])
+
+
+def test_measured_recoverable_updates_when_rate_changes(session):
+    """Hata düzeltmesi: geri kazanım oranı değişince ölçüm satırı da güncellenmeli."""
+    rec = records.create_record(session, "tel", "cep_telefonu", weight_kg=0.1)
+    records.add_measurement(session, rec.id, "altın", 0.05, "g", "laboratuvar")
+    materials.set_recovery_rate(session, "altın", 0.8, "test")
+    estimation.estimate_record(session, rec.id)
+    au = next(rm for rm in rec.materials if rm.material.code == "gold")
+    assert au.value_type == "olcum" and au.recoverable_g == pytest.approx(0.04)
+    materials.set_recovery_rate(session, "altın", None, None)
