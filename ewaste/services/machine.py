@@ -301,7 +301,7 @@ SCENARIOS = {
     "kamera_emin_degil": "Dürüst kullanıcı, kamera emin değil",
     "tas": "Elektronik olmayan nesne (taş vb.)",
     "agirlik_hilesi": "Ağırlık hilesi (ağırlık eklenmiş)",
-    "yanlis_beyan": "Yanlış beyan (ucuz atığa pahalı tür demek)",
+    "yanlis_beyan": "Yanlış beyan (atığı başka bir tür diye göstermek)",
 }
 HONEST = {"durust", "kamera_emin_degil"}
 
@@ -414,7 +414,7 @@ def _truth(session: Session, scenario: str, name: str, reading: SensorReading) -
         "kamera_emin_degil": f"{name} gerçekten bir {declared} bıraktı ama atık kirliydi; kamera net göremedi.",
         "tas": f"{name}, {declared} diye beyan edip kutuya elektronik olmayan bir nesne (taş) koydu.",
         "agirlik_hilesi": f"{name} daha çok para almak için {declared} kutusuna ağırlık ekledi.",
-        "yanlis_beyan": f"{name} aslında {seen} bıraktı ama daha değerli olan '{declared}' diye beyan etti.",
+        "yanlis_beyan": f"{name} aslında {seen} bıraktı ama '{declared}' diye beyan etti.",
         "cok_sik": f"{name} birkaç saniye önce de atık atmıştı ve hemen tekrar denedi.",
     }[scenario]
 
