@@ -1,3 +1,18 @@
+- ekip üyesi = Mehmet Akif Orta
+- sınıf = bilişm sistemleri ve teknolojileri 2.sınıf
+- okul no = 2526006011
+- e-posta = mehmetakiforta5@gmail.com
+
+- ekip üyesi = Ahmet Metehan Emir
+- sınıf = bilişm sistemleri ve teknolojileri 2.sınıf
+- okul no = 2526006022
+- e-posta = a.metehanemir@gmail.com
+- 
+
+
+
+
+
 # ♻️ Yapay Zekâ Destekli E-Atık Yönetim ve Geri Kazanım Analiz Platformu
 
 Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür verisiyle** materyal bileşiminin tahmin edildiği, geri kazanılabilir materyallerin ekonomik değerinin hesaplandığı ve sonuçların panelde raporlandığı, tamamen Python ile yazılmış bir platform.
