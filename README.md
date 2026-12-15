@@ -27,7 +27,16 @@ Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür veri
 - **Kullanıcı / yönetici rolleri:** yönetici fiyat, geri kazanım oranı, kullanıcı ve model yönetimini yapar
 - **REST API:** ikinci proje (doğal dil ile materyal girişi) için hazır uç noktalar
 
-## Kurulum
+## En kolay yol: çift tıkla başlat
+
+1. [python.org/downloads](https://www.python.org/downloads/) adresinden **Python 3.11 veya 3.12** kurun. Windows'ta kurulumun ilk ekranındaki **"Add python.exe to PATH"** kutusunu işaretleyin.
+2. Projeyi indirip zip'ten çıkarın. Zip'in içinden çalıştırmayın, önce klasöre çıkarın.
+3. **Windows:** `baslat.bat` dosyasına çift tıklayın.
+   **macOS:** `baslat.command` dosyasına sağ tıklayıp **Aç** seçin. Linux'ta terminalden `./baslat.command` çalıştırın.
+4. İlk açılışta paketler yüklenir (internet gerekir, birkaç dakika sürebilir). Sonraki açılışlar hızlıdır.
+5. Tarayıcıda `http://localhost:8501` açılır. İlk ekranda yönetici hesabınızı oluşturun.
+
+## Elle kurulum
 
 Python 3.10 veya üstü gerekir.
 
