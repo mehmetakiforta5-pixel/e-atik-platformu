@@ -4,6 +4,9 @@
 - e-posta = mehmetakiforta5@gmail.com
 - tel = 05365746152
 
+
+- 
+- 
 - ekip üyesi = Ahmet Metehan Emir
 - sınıf = bilişm sistemleri ve teknolojileri 2.sınıf
 - okul no = 2526006022
