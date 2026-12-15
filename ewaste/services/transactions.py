@@ -21,7 +21,7 @@ from ewaste.services import ServiceError
 from ewaste.services.materials import get_material
 from ewaste.units import normalize_unit, to_grams
 
-CHANNELS = ("web", "api", "nlp")
+CHANNELS = ("web", "api", "nlp", "makine")
 DIRECTIONS = ("giris", "cikis")
 
 

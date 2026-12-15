@@ -1,18 +1,21 @@
 """Akıllı Toplama Noktası: makine SİMÜLASYONU."""
 
 import random
+from datetime import date
 
 import pandas as pd
 import streamlit as st
 
 from ewaste.db import get_session
-from ewaste.models import DEPOSIT_DECISIONS
-from ewaste.services import ServiceError, machine, records
+from sqlalchemy import select
+
+from ewaste.models import DEPOSIT_DECISIONS, Material, RecordMaterial
+from ewaste.services import ServiceError, autosim, machine, records
 from ewaste.services import settings as cfg
 from ewaste.units import format_grams
-from ui import CUR, is_admin, money, num, page_header, show_error
+from ui import CARD, CUR, THEMES, current_theme, is_admin, money, num, page_header, show_error
 
-from ekranlar.makine_animasyon import build_html
+from ekranlar import makine_sema
 
 NOT_EWASTE_LABEL = "Elektronik olmayan nesne"
 SHORT_LABELS = {"durust": "Dürüst", "kamera_emin_degil": "Kamera emin değil", "tas": "Taş koyma",
@@ -44,8 +47,9 @@ def _reset_sensors(ranges: dict) -> None:
 
 def render() -> None:
     page_header("Akıllı Toplama Noktası",
-                "Bu bir SİMÜLASYONDUR: gerçek makine yok. Uydurma isimli ziyaretçiler gelir, makineye atık bırakır; "
-                "makine tartar, kamera ve metal sensörüyle kontrol eder, atığı kabul eder veya geri verir.",
+                "Bu bir SİMÜLASYONDUR: gerçek makine yok. Uydurma isimli ziyaretçiler kendiliğinden gelir ve makineye "
+                "atık bırakır; makine tartar, kamera ve metal sensörüyle kontrol eder, atığı kabul eder veya geri verir. "
+                "Sistemin istatistikleri bu işlemlerden oluşur.",
                 icon="recycling")
     uid = st.session_state.user_id
     with get_session() as s:
@@ -53,8 +57,128 @@ def render() -> None:
         names = {c.code: c.name_tr for c in cats}
         ranges = {c.code: (c.min_weight_kg, c.max_weight_kg, c.typical_weight_kg) for c in cats}
         kar = cfg.get(s, "kar_payi")
+        auto, speed = autosim.is_auto(s), autosim.speed(s)
 
-    # ---------- ziyaretçi simülasyonu
+    # ---------- kontrol çubuğu
+    with st.container(border=True):
+        c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="center")
+        if is_admin():
+            on = c1.toggle("Otomatik ziyaretçiler", value=auto, help="Kapalıysa yeni ziyaretçi gelmez.")
+            if on != auto:
+                with get_session() as s:
+                    autosim.set_auto(s, on)
+                st.rerun()
+        else:
+            c1.markdown("**Otomatik ziyaretçiler:** " + ("açık" if auto else "kapalı"))
+        sp = c2.segmented_control("Simülasyon hızı", autosim.SPEEDS, default=speed, format_func=lambda x: f"{x}x",
+                                  key="tn_hiz", help="1x: yaklaşık 12 saniyede bir ziyaretçi. 20x: saniyede birkaç.")
+        if sp and sp != speed:
+            with get_session() as s:
+                autosim.set_speed(s, int(sp))
+            st.rerun()
+        if is_admin() and c3.button("Bugüne +10 ziyaretçi", icon=":material/group_add:", width="stretch",
+                                    help="Gösterim için bugünün ziyaretçi sayısını artırır."):
+            with get_session() as s:
+                autosim.add_extra(s, date.today(), 10)
+            st.rerun()
+
+    with st.expander("Senaryoyu kendin seç (ziyaretçi gönder)"):
+        _manual_visit(uid, names)
+    with st.expander("Elle sensör girişi (atığı kendin at)"):
+        _manual_form(uid, names, ranges)
+    if is_admin():
+        _bulk_test()
+
+    _live(uid, kar)
+
+
+@st.fragment(run_every=3)
+def _live(uid: int, kar: float) -> None:
+    """Her 3 saniyede bir: zamanı gelen ziyaretçileri makineye gönderir ve şemayı son işlemle günceller."""
+    with get_session() as s:
+        t = autosim.tick(s)
+        dep = autosim.latest_deposit(s)
+        sc = _scene(s, dep) if dep else None
+        levels = autosim.bin_levels(s)
+
+    st.progress(min(t.today_done / t.today_planned, 1.0) if t.today_planned else 0.0,
+                text=f"Bugün makineye {t.today_done} işlem geldi · bugün beklenen ziyaretçi: yaklaşık {t.today_planned}"
+                     f" · hız {t.speed}x" + ("" if t.auto else " · otomatik ziyaretçiler kapalı"))
+    if t.auto and t.today_done >= t.today_planned:
+        st.caption("Bugünün ziyaretçileri tamamlandı; yarın yeni ziyaretçiler gelecek. Her gün farklı sayıda kişi gelir.")
+
+    _embed(makine_sema.build_html(sc), height=680)
+    left, right = st.columns([3, 2], gap="medium")
+    with left, st.container(border=True):
+        if sc is None:
+            st.markdown("**Makine bekliyor.** İlk ziyaretçi birkaç saniye içinde gelecek.")
+        else:
+            _dep_story(sc, kar)
+    with right:
+        _bins(levels)
+    _history(uid)
+
+    if sc is not None:
+        st.markdown("#### Atık makinenin içinde ne yaşıyor?")
+        st.caption(f"Son işlem (#{sc['id']}, {sc['who']}) adım adım. Değerler simülasyondur ve tahminidir.")
+        _embed(makine_sema.journey_html(sc, _journey_colors()), height=300)
+
+
+def _scene(s, dep) -> dict:
+    tops = []
+    if dep.record_id:
+        q = (select(Material.name_tr).join(RecordMaterial, RecordMaterial.material_id == Material.id)
+             .where(RecordMaterial.record_id == dep.record_id, RecordMaterial.value_type == "tahmin",
+                    Material.code.in_(("gold", "silver", "palladium", "platinum", "copper", "cobalt", "aluminium"))))
+        tops = list(s.scalars(q))
+        prio = ["Altın", "Gümüş", "Paladyum", "Platin", "Bakır", "Kobalt", "Alüminyum"]
+        tops.sort(key=lambda n: prio.index(n) if n in prio else 99)
+    return makine_sema.scene_from_deposit(dep, cfg.get(s, "kamera_esigi"), tops)
+
+
+def _journey_colors() -> dict:
+    t = THEMES[current_theme()]
+    card, border, muted = CARD[current_theme()]
+    return {"bg": t["backgroundColor"], "card": card, "border": border, "ink": t["textColor"], "muted": muted,
+            "primary": t["primaryColor"]}
+
+
+def _dep_story(sc: dict, kar: float) -> None:
+    st.markdown(f"**:material/person: {sc['who']}** makineye bir **{sc['declared'].lower()}** bıraktığını beyan etti.")
+    st.caption(f"İşlem #{sc['id']} · {sc['time']}")
+    box = {"kabul": st.success, "guvenli_bolme": st.warning, "red": st.error}[sc["decision_raw"]]
+    icon = {"kabul": ":material/check_circle:", "guvenli_bolme": ":material/shield:", "red": ":material/block:"}
+    box(f"**{DEPOSIT_DECISIONS[sc['decision_raw']]}**  \n" + sc["reasons"].replace("\n", "  \n"),
+        icon=icon[sc["decision_raw"]])
+    line = f"**Terazi:** {sc['weight_text']} · **Kamera:** {sc['cam']} · **Metal:** {'var' if sc['metal'] else 'yok'}"
+    if sc["decision_raw"] == "kabul":
+        line += f"  \n**Ödenen:** {money(sc['payout'])} (net değerin %{(1 - kar) * 100:.0f}'i; kalanı işletmede)"
+    st.markdown(line)
+    if sc["decision_raw"] == "kabul" and sc["top_materials"]:
+        st.caption("İçindeki değerli materyaller (tahmini): " + ", ".join(sc["top_materials"][:4]))
+    st.caption("Değerler yaklaşık tahmindir; ödeme sanal bakiyedir, gerçek para değildir.")
+
+
+def _bins(levels: list[dict]) -> None:
+    for b in levels:
+        with st.container(border=True):
+            pct = min(b["ratio"], 1.0)
+            st.markdown(f"**{b['label']}** · {num(b['kg'], 1)} / {num(b['capacity_kg'], 0)} kg ({b['items']} atık)")
+            st.progress(pct, text=f"%{pct * 100:.0f} dolu")
+            if b["alert"]:
+                st.warning("Bölme %80'in üzerinde dolu: boşaltma gerekli.", icon=":material/warning:")
+            last = b["last_emptied"].strftime("%d.%m.%Y %H:%M") if b["last_emptied"] else "henüz boşaltılmadı"
+            st.caption(f"Son boşaltma: {last}")
+            if is_admin() and st.button("Boşalt", key=f"bosalt_{b['key']}", icon=":material/delete_sweep:"):
+                with get_session() as s:
+                    r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id)
+                st.toast(f"{b['label']} boşaltıldı: {r['items']} atık, {num(r['kg'], 1)} kg. "
+                         f"{r['materials']} materyal hareketlere giriş olarak işlendi.")
+                st.rerun()
+
+
+def _manual_visit(uid: int, names: dict) -> None:
+    st.caption("Belirli bir senaryoyu hemen görmek için kendin bir ziyaretçi gönder (otomatik ziyaretçilerden bağımsız).")
     c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="bottom")
     sc_opts = ["rastgele"] + list(machine.VISIT_SCENARIOS)
     scenario = c1.selectbox("Senaryo", sc_opts, key="zv_senaryo",
@@ -62,33 +186,15 @@ def render() -> None:
                             else machine.VISIT_SCENARIOS[k])
     cat_choice = c2.selectbox("Atık türü", ["rastgele"] + list(names), key="zv_tur",
                               format_func=lambda k: "Rastgele" if k == "rastgele" else names[k])
-    if c3.button("Yeni ziyaretçi gelsin", type="primary", icon=":material/person_add:", width="stretch"):
+    if c3.button("Ziyaretçi gönder", type="primary", icon=":material/person_add:", width="stretch"):
         try:
             with get_session() as s:
                 v = machine.visit(s, uid, None if scenario == "rastgele" else scenario,
-                                  None if cat_choice == "rastgele" else cat_choice, rng=random.Random())
-            st.session_state.tn_ziyaret = v
-            st.session_state.tn_sonuc = v.result
+                                  None if cat_choice == "rastgele" or scenario == "pil" else cat_choice,
+                                  rng=random.Random())
+            st.success(f"{v.citizen} geldi. Şemada izleyebilirsin. Simülasyonda gerçekte olan: {v.truth}")
         except ServiceError as e:
             show_error(e)
-
-    visit = st.session_state.get("tn_ziyaret")
-    res = st.session_state.get("tn_sonuc")
-    left, right = st.columns([3, 2], gap="medium")
-    with left:
-        _embed(build_html(_anim_data(res, visit)), height=400)
-    with right, st.container(border=True):
-        if res is None:
-            st.markdown("**Makine boşta.** *Yeni ziyaretçi gelsin* düğmesine bas; isimler uydurmadır.")
-        else:
-            _story(visit, res, kar)
-
-    with st.expander("Elle sensör girişi (atığı kendin at)"):
-        _manual_form(uid, names, ranges)
-
-    _history(uid)
-    if is_admin():
-        _bulk_test()
 
 
 def _embed(html: str, height: int) -> None:
@@ -99,32 +205,6 @@ def _embed(html: str, height: int) -> None:
         import streamlit.components.v1 as components
 
         components.html(html, height=height)
-
-
-def _anim_data(res, visit) -> dict | None:
-    if res is None:
-        return None
-    reading_code = visit.reading.category_code if visit else st.session_state.get("tn_son_tur", "diger")
-    weight = visit.reading.weight_g if visit else st.session_state.get("tn_son_agirlik", 0)
-    return {
-        "person": visit.citizen if visit else st.session_state.get("username", ""),
-        "item_code": reading_code,
-        "weight_g": weight,
-        "checks": [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in res.checks],
-        "decision": res.decision,
-        "decision_label": DEPOSIT_DECISIONS[res.decision].split(",")[0].split(" (")[0].upper(),
-        "payout_text": f"+{num(res.payout)} {CUR}" if res.payout > 0 else "",
-    }
-
-
-def _story(visit, res, kar: float) -> None:
-    if visit:
-        st.markdown(f"**:material/person: {visit.citizen}** toplama noktasına geldi ve bir "
-                    f"**{visit.declared_name.lower()}** bıraktığını beyan etti.")
-        st.caption(f"Simülasyonda gerçekte olan (makine bunu bilmez): {visit.truth}")
-    _show_result(res, kar)
-    if visit and res.payout > 0:
-        st.markdown(f"{visit.citizen} toplam bakiyesi: **{money(visit.citizen_balance)}**")
 
 
 def _manual_form(uid: int, names: dict, ranges: dict) -> None:
@@ -156,14 +236,15 @@ def _manual_form(uid: int, names: dict, ranges: dict) -> None:
         try:
             with get_session() as s:
                 st.session_state.tn_sonuc = machine.deposit(s, reading, uid)
-            st.session_state.tn_ziyaret = None
-            st.session_state.tn_son_tur = reading.category_code
-            st.session_state.tn_son_agirlik = reading.weight_g
             st.rerun()
         except ServiceError as e:
             show_error(e)
     with get_session() as s:
         st.caption(f"Senin bakiyen (elle attıkların): {money(machine.balance(s, uid))}")
+        kar = cfg.get(s, "kar_payi")
+    if st.session_state.get("tn_sonuc") is not None:
+        st.markdown("**Son elle attığın atığın sonucu**")
+        _show_result(st.session_state.tn_sonuc, kar)
 
 
 def _show_result(res: machine.DepositResult, kar: float) -> None:
@@ -199,18 +280,18 @@ def _show_result(res: machine.DepositResult, kar: float) -> None:
 
 def _history(uid: int) -> None:
     with get_session() as s:
-        hist = machine.history(s, None if is_admin() else uid, limit=30)
+        hist = machine.history(s, None, limit=15)
         rows = [{
             "No": d.id, "Tarih": d.created_at.strftime("%d.%m %H:%M"),
             "Kişi": d.citizen_name or (d.user.username if d.user else "—"),
             "Tür": d.declared_category.name_tr, "Ağırlık (g)": d.weight_g, "Karar": DEPOSIT_DECISIONS[d.decision],
             f"Ödeme ({CUR})": d.payout, "Gerekçe": d.reasons.replace("\n", " "),
-            "Senaryo": machine.VISIT_SCENARIOS.get(d.scenario, "elle girildi") if d.scenario else "elle girildi",
+            "Senaryo (simülasyon)": machine.VISIT_SCENARIOS.get(d.scenario, "elle girildi") if d.scenario else "elle girildi",
         } for d in hist]
-        st_ = machine.stats(s, None if is_admin() else uid)
-    st.markdown("#### Geçmiş")
+        st_ = machine.stats(s, None)
+    st.markdown("#### Son işlemler")
     k = st.columns(4)
-    k[0].metric("İşlem", st_["islem"])
+    k[0].metric("Toplam işlem", st_["islem"])
     k[1].metric("Kabul oranı", f"%{st_['kabul_orani'] * 100:.0f}")
     k[2].metric("Toplam ödeme", money(st_["toplam_odeme"]))
     if is_admin():

@@ -1,12 +1,13 @@
 """İstatistik ve rapor verileri (pandas tabloları olarak)."""
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ewaste import config
 from ewaste.models import RECORD_STATUSES, MaterialTransaction, WasteRecord
 from ewaste.services.materials import latest_price
+from ewaste.services.records import visible_to
 
 WEIGHT_BASIS_TR = {
     "olculdu": "Tartıldı",
@@ -35,7 +36,7 @@ def item_kind_label(r: WasteRecord) -> str:
 def records_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
     q = select(WasteRecord)
     if user_id is not None:
-        q = q.where(WasteRecord.user_id == user_id)
+        q = q.where(visible_to(user_id))
     rows = []
     for r in session.scalars(q):
         w, basis = _effective_weight(r)
@@ -63,7 +64,7 @@ def records_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
 def materials_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
     q = select(WasteRecord)
     if user_id is not None:
-        q = q.where(WasteRecord.user_id == user_id)
+        q = q.where(visible_to(user_id))
     rows = []
     for r in session.scalars(q):
         for rm in r.materials:
@@ -92,7 +93,7 @@ def materials_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
 def transactions_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
     q = select(MaterialTransaction).order_by(MaterialTransaction.created_at.desc())
     if user_id is not None:
-        q = q.where(MaterialTransaction.user_id == user_id)
+        q = q.where(or_(MaterialTransaction.user_id == user_id, MaterialTransaction.channel == "makine"))
     rows = [{
         "islem_id": t.id,
         "materyal": t.material.name_tr,
@@ -199,9 +200,9 @@ def alerts(session: Session, user_id: int | None = None) -> list[dict]:
 
     q = select(WasteRecord)
     if user_id is not None:
-        q = q.where(WasteRecord.user_id == user_id)
+        q = q.where(visible_to(user_id))
     recs = list(session.scalars(q))
-    battery = [r for r in recs if r.category and r.category.code == "batarya_li_ion"
+    battery = [r for r in recs if r.category and r.category.code == "batarya_li_ion" and r.origin != "toplama_noktasi"
                and r.status in ("kayit", "analiz_edildi", "toplama_bekliyor")]
     if battery:
         out.append({"level": "yuksek", "title": f"{len(battery)} batarya teslim bekliyor",

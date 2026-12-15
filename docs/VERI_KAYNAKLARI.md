@@ -84,3 +84,18 @@ kategori_güveni:   kullanıcı/onaylı 1,0 | onaysız yapay zekâ = modelin ola
 ```
 
 Bu katsayılar **varsayımdır**. TÜBİTAK test planında ölçüm verisiyle kalibre edilmeleri hedeflenir (bkz. `TUBITAK_PLANI.md`).
+
+## Çevresel etki katsayıları (v0.4)
+
+`data/environment_factors.csv`: metallerin **birincil üretiminin** kilogram başına sera gazı etkisi (kg CO₂-eş/kg).
+Kaynak **E1**: Nuss, P., & Eckelman, M. J. (2014). *Life Cycle Assessment of Metals: A Scientific Synthesis.*
+PLoS ONE 9(7): e101298. https://doi.org/10.1371/journal.pone.0101298
+
+Toplama noktası istatistiklerinde "kaçınılan CO₂" = geri kazanılabilir metal miktarı × bu katsayı. Geri dönüşüm
+işleminin kendi emisyonu düşülmediği için değer **üst sınırdır** ve yaklaşıktır. Ağaç (yılda ~21 kg CO₂) ve araç
+(~0,12 kg CO₂/km) karşılaştırmaları yalnızca anlaşılırlık içindir.
+
+## Toplama noktası simülasyonu varsayımları (v0.4)
+
+Ziyaretçi sayısı, senaryo karışımı (yaklaşık %62 dürüst) ve atık türlerinin sıklığı (`ewaste/services/autosim.py`)
+ekibin belirlediği **varsayımlardır**; gerçek bir makineden toplanmış veri değildir.

@@ -289,6 +289,7 @@ class MachineDeposit(Base):
     net_value: Mapped[float | None] = mapped_column(Float)  # geri kazanım ve maliyet sonrası
     payout: Mapped[float] = mapped_column(Float, default=0.0)  # kullanıcıya ödenen (sanal bakiye)
     operator_profit: Mapped[float] = mapped_column(Float, default=0.0)
+    reject_code: Mapped[str | None] = mapped_column(String(20))  # ret nedeni kodu (kabul ise boş)
     record_id: Mapped[int | None] = mapped_column(ForeignKey("waste_records.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 

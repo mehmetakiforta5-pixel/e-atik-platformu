@@ -1,0 +1,13 @@
+material_code,kg_co2e_per_kg,note
+gold,12500,birincil üretim (madencilik + rafinasyon)
+platinum,12500,birincil üretim
+palladium,3880,birincil üretim
+silver,196,birincil üretim
+tin,17.1,birincil üretim
+cobalt,8.3,birincil üretim
+aluminium,8.2,birincil üretim
+nickel,6.5,birincil üretim
+zinc,3.1,birincil üretim
+copper,2.8,birincil üretim
+iron,1.5,birincil üretim (pik demir)
+steel,1.5,yaklaşık demir değeri kullanıldı

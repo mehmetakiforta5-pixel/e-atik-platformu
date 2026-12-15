@@ -5,7 +5,7 @@ import streamlit as st
 
 from ewaste.db import get_session
 from ewaste.ai import classifier
-from ewaste.services import ServiceError, assistant, machine, records, stats
+from ewaste.services import ServiceError, assistant, autosim, machine, machine_stats, records, stats
 from ewaste.units import format_grams
 from ui import THEMES, current_theme, go, is_admin, money, num, scope_user_id
 
@@ -13,6 +13,7 @@ from ui import THEMES, current_theme, go, is_admin, money, num, scope_user_id
 TILES = [
     ("ekle", "add_circle", "Ekle", "Cihaz, parça veya doğrudan materyal", False),
     ("toplama", "recycling", "Akıllı Toplama Noktası", "Makine simülasyonu: tart, kontrol et, öde", False),
+    ("mistat", "query_stats", "Toplama noktası istatistikleri", "Kâr, hile, çevre, tahmin, yoğunluk", False),
     ("kayitlar", "list_alt", "Kayıtlar", "Analiz, değer ve öneriler", False),
     ("analiz", "monitoring", "Analiz paneli", "Grafikler, eğilim, veri kalitesi", False),
     ("hesaplayici", "calculate", "Değer hesaplayıcı", "Miktar × güncel fiyat", False),
@@ -39,6 +40,41 @@ def _guess_kind(name: str) -> str:
     return "Cihaz"
 
 
+@st.fragment(run_every=3)
+def _live_feed() -> None:
+    """Toplama noktasından canlı akış: makine birkaç saniyede bir yeni ziyaretçi alır."""
+    with get_session() as s:
+        t = autosim.tick(s)
+        items = machine_stats.feed(s, 5)
+    icon = {"ok": ":material/check_circle:", "pil": ":material/battery_alert:", "red": ":material/block:"}
+    color = {"ok": "green", "pil": "orange", "red": "red"}
+    with st.container(border=True):
+        c1, c2 = st.columns([4, 1], vertical_alignment="center")
+        c1.markdown(f"**:material/sensors: Toplama noktasından canlı** · bugün {t.today_done} işlem"
+                    + ("" if t.auto else " · otomatik ziyaretçiler kapalı"))
+        if c2.button("Makineyi izle", key="feed_go", icon=":material/visibility:", type="tertiary"):
+            go("toplama")
+        if not items:
+            st.caption("Henüz işlem yok; ilk ziyaretçi birkaç saniye içinde gelecek.")
+        for it in items:
+            ago = _ago(it["zaman"])
+            st.markdown(f":{color[it['tur']]}[{icon[it['tur']]}] {it['metin']} "
+                        f'<span class="muted">· {ago}</span>', unsafe_allow_html=True)
+
+
+def _ago(t) -> str:
+    from datetime import datetime
+
+    sec = (datetime.now() - t).total_seconds()
+    if sec < 60:
+        return "az önce"
+    if sec < 3600:
+        return f"{int(sec // 60)} dk önce"
+    if sec < 86400:
+        return f"{int(sec // 3600)} sa önce"
+    return t.strftime("%d.%m %H:%M")
+
+
 def render() -> None:
     uid = st.session_state.user_id
     scope = scope_user_id()
@@ -47,7 +83,7 @@ def render() -> None:
         totals = stats.material_totals(s, scope)
         alerts = stats.alerts(s, scope)
         bal = machine.balance(s, uid)
-        mstats = machine.stats(s, None if is_admin() else uid)
+        mstats = machine.stats(s, None)
 
     # ---------- üst bant
     left, right = st.columns([3, 2], vertical_alignment="center")
@@ -73,6 +109,8 @@ def render() -> None:
                                  placeholder="Atığın adını yaz, yapay zekâ kategorisini önersin (örn. Samsung Galaxy A52)")
             if c2.form_submit_button("Ekle", type="primary", icon=":material/arrow_forward:", width="stretch"):
                 go("ekle", ekle_ad=name, ekle_tur=_guess_kind(name))
+
+    _live_feed()
 
     # ---------- göstergeler
     k = st.columns(4)

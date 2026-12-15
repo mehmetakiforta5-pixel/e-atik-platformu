@@ -21,7 +21,7 @@ from ewaste.ai import classifier  # noqa: E402
 from ewaste.db import get_session, init_db  # noqa: E402
 from ewaste.models import TrainingSample, User  # noqa: E402
 from ewaste.seed import seed_all  # noqa: E402
-from ewaste.services import ServiceError, auth  # noqa: E402
+from ewaste.services import ServiceError, auth, autosim  # noqa: E402
 from ekranlar import (  # noqa: E402
     ana_ekran,
     analiz,
@@ -30,6 +30,7 @@ from ekranlar import (  # noqa: E402
     hareketler,
     hesaplayici,
     kayitlar,
+    makine_istatistik,
     raporlar,
     toplama_noktasi,
     veritabani,
@@ -41,12 +42,14 @@ st.set_page_config(page_title="E-Atık Geri Kazanım", page_icon=":material/recy
                    initial_sidebar_state="collapsed")
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Sistem hazırlanıyor (ilk açılışta toplama noktasının geçmiş haftaları üretiliyor)…")
 def ensure_ready() -> bool:
     """İlk çalıştırmada tabloları kurar, verileri yükler, modeli eğitir. Gemini anahtarını secrets'tan okur."""
     init_db()
     with get_session() as s:  # güvenle tekrar çalışır: eksik veri/ayar eklenir, var olan korunur
         seed_all(s)
+    with get_session() as s:  # toplama noktası: geçmiş günlerin ziyaretçilerini üret (ilk açılışta ~birkaç saniye)
+        autosim.ensure_history(s)
     with get_session() as s:  # model yoksa veya eğitim verisi değiştiyse yeniden eğit
         info = classifier.model_info()
         if info is None or info["n_samples"] != s.scalar(select(func.count()).select_from(TrainingSample)):
@@ -63,6 +66,7 @@ PAGES = {
     "ana": ana_ekran.render,
     "ekle": ekle.render,
     "toplama": toplama_noktasi.render,
+    "mistat": makine_istatistik.render,
     "kayitlar": kayitlar.render,
     "analiz": analiz.render,
     "hesaplayici": hesaplayici.render,

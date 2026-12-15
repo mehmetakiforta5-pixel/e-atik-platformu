@@ -1,6 +1,6 @@
 """E-atık kayıt işlemleri."""
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ewaste.models import RECORD_STATUSES, Category, RecordMaterial, TrainingSample, WasteRecord
@@ -110,20 +110,30 @@ def create_material_record(
     return record
 
 
-def get_record(session: Session, record_id: int, user_id: int | None = None, is_admin: bool = True) -> WasteRecord:
+def visible_to(user_id: int):
+    """Kullanıcının görebildiği kayıtlar: kendi kayıtları + toplama noktası (ziyaretçi) kayıtları."""
+    return or_(WasteRecord.user_id == user_id,
+               and_(WasteRecord.user_id.is_(None), WasteRecord.origin == "toplama_noktasi"))
+
+
+def get_record(session: Session, record_id: int, user_id: int | None = None, is_admin: bool = True,
+               write: bool = False) -> WasteRecord:
     record = session.get(WasteRecord, record_id)
     if record is None:
         raise ServiceError(f"Kayıt bulunamadı: {record_id}")
     if not is_admin and record.user_id != user_id:
-        raise ServiceError("Bu kayda erişim yetkiniz yok.")
+        public = record.user_id is None and record.origin == "toplama_noktasi"
+        if write or not public:
+            raise ServiceError("Bu kayda erişim yetkiniz yok." if not public
+                               else "Toplama noktası kayıtlarını yalnızca yönetici değiştirebilir.")
     return record
 
 
 def list_records(session: Session, user_id: int | None = None) -> list[WasteRecord]:
-    """user_id verilirse yalnızca o kullanıcının kayıtları; verilmezse hepsi."""
+    """user_id verilirse o kullanıcının kayıtları + toplama noktası kayıtları; verilmezse hepsi."""
     q = select(WasteRecord).order_by(WasteRecord.created_at.desc())
     if user_id is not None:
-        q = q.where(WasteRecord.user_id == user_id)
+        q = q.where(visible_to(user_id))
     return list(session.scalars(q))
 
 
@@ -201,6 +211,6 @@ def add_measurement(
 
 
 def delete_record(session: Session, record_id: int, user_id: int | None = None, is_admin: bool = True) -> None:
-    record = get_record(session, record_id, user_id=user_id, is_admin=is_admin)
+    record = get_record(session, record_id, user_id=user_id, is_admin=is_admin, write=True)
     session.delete(record)
     session.flush()

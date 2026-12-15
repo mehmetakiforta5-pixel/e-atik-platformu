@@ -2,7 +2,7 @@
 
 Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür verisiyle** materyal bileşiminin tahmin edildiği, geri kazanılabilir materyallerin ekonomik değerinin hesaplandığı ve sonuçların panelde raporlandığı, tamamen Python ile yazılmış bir platform.
 
-> Bu depo bir üniversite öğrenci projesidir (v0.3). Tüm tutarlar **Türk lirası (TL)** cinsindendir.
+> Bu depo bir üniversite öğrenci projesidir (v0.4). Tüm tutarlar **Türk lirası (TL)** cinsindendir.
 
 ## Temel ilkeler
 
@@ -19,7 +19,14 @@ Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür veri
 - **Ana ekran:** her şeye kutucuklardan ulaşılır (sol menü yok); özet göstergeler, materyal grafiği, "dikkat gerektirenler" listesi ve asistan
 - **Açık / koyu tema:** her kullanıcı Ayarlar'dan seçer, seçimi hesabına kaydedilir
 - **Ekle:** üç tür giriş: **cihaz** (telefon, laptop…), **parça** (kablo, devre kartı, batarya…) veya doğrudan **materyal** (örn. 500 g bakır). Marka ve model sorulmaz
-- **Akıllı Toplama Noktası (simülasyon):** halka açık bir toplama makinesinin yazılım simülasyonu. **Makine şeması ve çalışma animasyonu** vardır (giriş kapağı → bant → terazi → kamera → metal sensörü → ayrıştırma → bölmeler). **Uydurma isimli ziyaretçiler** gelip atık bırakır; makine ağırlığı ve içindeki tahmini değerli materyali hesaplar, kötüye kullanımı (taş koyma, ağırlık hilesi, yanlış beyan, kısa sürede tekrar atık) yakalamaya çalışır ve kabul ettiği atık için tahminin **alt sınırı** üzerinden, işletme kâr payı düşülerek **sanal bakiye (TL)** öder. Elle sensör girişi ve yönetici için toplu senaryo testi de vardır
+- **Akıllı Toplama Noktası (simülasyon):** halka açık bir toplama makinesinin yazılım simülasyonu. Sistem **kendi kendine yaşar**: uydurma isimli ziyaretçiler uygulama açıkken birkaç saniyede bir gelip atık bırakır, sistemin istatistikleri bu "dışarıdan gelen" atıklardan oluşur (elle giriş de yapılabilir).
+  - **Her gün farklı sayıda ziyaretçi** gelir (ortalama 20; bir gün 10, başka gün 40 olabilir, hafta sonu daha kalabalık). Ortalama, Yönetim › Toplama noktası bölümünden değiştirilir.
+  - İlk açılışta **son 4 haftanın verisi** üretilir; sistem önceden beri çalışıyormuş gibi görünür. Uygulama günlerce kapalı kalırsa aradaki günler de doldurulur.
+  - **Çalışan makine şeması** (mavi baskı teknik çizim): son işlenen atık giriş kapağından bölmelere kadar canlandırılır; sensörlerden kontrol kartına (yapay zekâ modeli) akan veri, metal sinyali, kameranın tanıma çerçevesi ve canlı parça listesi gösterilir. Altında **"Atık makinenin içinde ne yaşıyor?"** bölümü vardır.
+  - Makine kötüye kullanımı (taş koyma, ağırlık hilesi, yanlış beyan, kısa sürede tekrar atık) yakalamaya çalışır, pili ödemesiz güvenli bölmeye alır, kabul ettiği atık için tahminin **alt sınırı** üzerinden, işletme kâr payı düşülerek **sanal bakiye (TL)** öder.
+  - **Simülasyon hızı** (1x, 5x, 20x), **bölme doluluk seviyesi** ve %80 üzerinde boşaltma uyarısı. Boşaltılan atıkların tahmini materyalleri Materyal hareketlerine "makine" kanalıyla işlenir.
+- **Ana ekranda canlı akış:** "Az önce Ayşe K. 0,8 kg kablo bıraktı, 12,40 TL aldı" gibi satırlar
+- **Toplama noktası istatistikleri:** kâr-zarar (bugün / 7 gün / 30 gün), hile ve güvenlik (red nedenleri, önlenen yersiz ödeme), bölmeler, **çevresel etki** (kaçınılan CO₂, kaynak: Nuss & Eckelman 2014), **gelecek hafta tahmini** (hareketli ortalama + haftalık desen) ve gün × saat **yoğunluk haritası**
 - **Asistan:** "En değerli materyal hangisi?", "Bakır fiyatı ne?", "Atığım neden reddedildi?" gibi soruları sistemin kendi verisinden cevaplar; anahtar gerektirmez. İsteğe bağlı Gemini bağlantısıyla serbest sorular da cevaplanır. Asistan **kayıt yapmaz** (bu, ayrı geliştirilecek doğal dil projesinin konusudur)
 - **E-atık kaydı:** ad, kategori, adet, ağırlık (tartıldı mı?), durum, tarih
 - **Yapay zekâ ile kategori önerisi:** TF-IDF + lojistik regresyon (scikit-learn). Emin olmadığında kullanıcıdan onay ister. Kullanıcı onayları yeni eğitim verisi olur.
@@ -132,11 +139,12 @@ e-atik-platformu/
 - [docs/TUBITAK_PLANI.md](docs/TUBITAK_PLANI.md): araştırma problemi, hipotezler, performans ölçütleri, test planı ve takvim
 - [docs/siniflandirici_degerlendirme.md](docs/siniflandirici_degerlendirme.md): son model değerlendirme çıktısı
 
-## Bilinen sınırlılıklar (v0.1)
+## Bilinen sınırlılıklar
 
 - Kaynaklı bileşim verisi yalnızca **cep telefonu, telefon devre kartı, bilgisayar anakartı, Li-iyon batarya ve kablo** için var. Diğer kategoriler (şarj cihazı, dizüstü, tablet, küçük ev aleti…) için **"proje varsayımı"** olarak işaretlenmiş yaklaşık değerler kullanılır; bu tahminler her ekranda **"Düşük" güven** ile gösterilir.
 - TL fiyatları Aralık 2026 civarı yaklaşık piyasa değerleridir (altın/gümüş/paladyum/platin gram fiyatları, bakır/alüminyum/demir hurda fiyatları); Yönetim › Fiyatlar bölümünden güncellenmelidir.
-- Toplama noktası bir **simülasyondur**: sensör değerleri gerçek ölçüm değildir; kabul aralıkları, işlem maliyeti ve kâr payı işletme varsayımlarıdır (Yönetim › Toplama noktası). Toplu test sonuçları kendi ürettiğimiz sentetik senaryolardaki başarıyı gösterir.
+- Çevresel etki değerleri birincil üretim emisyonudur ve geri dönüşümün kendi emisyonu düşülmediği için **üst sınırdır**. Tahmin sekmesi basit bir istatistiksel yöntemdir.
+- Toplama noktası bir **simülasyondur**: ziyaretçiler ve isimler uydurmadır, sensör değerleri gerçek ölçüm değildir; kabul aralıkları, işlem maliyeti ve kâr payı işletme varsayımlarıdır (Yönetim › Toplama noktası). Toplu test sonuçları kendi ürettiğimiz sentetik senaryolardaki başarıyı gösterir.
 - Başlangıç fiyatları **2014 ortalamalarıdır** (Cucchiella vd., 2015). Kullanmadan önce Yönetim > Fiyatlar bölümünden güncel fiyat girin.
 - Geri kazanım oranları kaynaklı bir değer girilene kadar **boştur**. Bu durumda "geri kazanılabilir miktar" yerine "teorik içerik" gösterilir.
 - Sınıflandırıcı, ekibin hazırladığı 155 örnekle eğitilmiştir. Bilimsel değerlendirme için gerçek kullanıcı kayıtlarından ayrı bir test seti gerekir.

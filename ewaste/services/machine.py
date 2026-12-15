@@ -30,7 +30,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ewaste import config
-from ewaste.models import Category, CompositionProfile, MachineDeposit
+from ewaste.models import Category, CompositionProfile, MachineDeposit, RecordMaterial
 from ewaste.services import ServiceError, estimation, records
 from ewaste.services import settings as cfg
 from ewaste.services.materials import latest_price
@@ -71,6 +71,7 @@ class DepositResult:
     payout: float = 0.0
     operator_profit: float = 0.0
     value_lines: list[dict] = field(default_factory=list)
+    reject_code: str | None = None  # makinenin ret nedeni (istatistik için), bkz. REJECT_LABELS
     deposit_id: int | None = None
     record_id: int | None = None
     currency: str = config.CURRENCY
@@ -95,11 +96,26 @@ def _camera_name(session: Session, label: str) -> str:
     return cat.name_tr.lower() if cat else label
 
 
+REJECT_LABELS = {
+    "kamera_yok": "Elektronik olmayan nesne",
+    "yanlis_beyan": "Yanlış beyan",
+    "metal_yok": "Metal yok",
+    "agirlik": "Ağırlık hilesi şüphesi",
+    "cok_sik": "Çok sık atık",
+    "limit": "Saatlik sınır aşıldı",
+    "veri_yok": "Bileşim verisi yok",
+    "degersiz": "Değeri maliyeti karşılamıyor",
+}
+FRAUD_CODES = {"kamera_yok", "yanlis_beyan", "metal_yok", "agirlik", "cok_sik", "limit"}
+
+
 def recent_deposit_count(session: Session, user_id: int | None, minutes: int = 60,
-                         citizen: str | None = None) -> int:
+                         citizen: str | None = None, now: datetime | None = None) -> int:
     """Son X dakikadaki atık sayısı. Ziyaretçi simülasyonunda kişi adına, aksi halde kullanıcıya göre sayılır."""
-    since = datetime.now() - timedelta(minutes=minutes)
-    q = select(func.count()).select_from(MachineDeposit).where(MachineDeposit.created_at >= since)
+    now = now or datetime.now()
+    since = now - timedelta(minutes=minutes)
+    q = (select(func.count()).select_from(MachineDeposit)
+         .where(MachineDeposit.created_at >= since, MachineDeposit.created_at <= now))
     if citizen:
         q = q.where(MachineDeposit.citizen_name == citizen)
     elif user_id is not None:
@@ -137,7 +153,7 @@ def _value(session: Session, cat: Category, weight_kg: float) -> tuple[float, fl
 
 
 def evaluate(session: Session, reading: SensorReading, user_id: int | None = None,
-             check_rate_limit: bool = True) -> DepositResult:
+             check_rate_limit: bool = True, at: datetime | None = None) -> DepositResult:
     """Kararı hesaplar; veritabanına HİÇBİR ŞEY yazmaz."""
     cat = _category(session, reading.category_code)
     if not 0 <= reading.camera_confidence <= 1:
@@ -148,8 +164,8 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     thr = cfg.get(session, "kamera_esigi")
     res = DepositResult(decision="kabul", reject_type=None)
 
-    def reject(kind: str, reason: str) -> DepositResult:
-        res.decision, res.reject_type = "red", kind
+    def reject(kind: str, reason: str, code: str) -> DepositResult:
+        res.decision, res.reject_type, res.reject_code = "red", kind, code
         res.reasons.append(reason)
         return res
 
@@ -158,19 +174,19 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     confident = reading.camera_confidence >= thr
     if cam == NOT_EWASTE and confident:
         res.checks.append(Check("Kamera", False, f"Elektronik atık görülmedi (%{reading.camera_confidence * 100:.0f} güven)"))
-        return reject("suphe", "Kamera elektronik atık görmedi. Atık geri verildi.")
+        return reject("suphe", "Kamera elektronik atık görmedi. Atık geri verildi.", "kamera_yok")
     if cam != cat.code and confident:
         res.checks.append(Check("Kamera", False,
                                 f"'{_camera_name(session, cam)}' görüldü, beyan '{cat.name_tr.lower()}'"))
         return reject("suphe", f"Beyan edilen tür ({cat.name_tr}) ile kameranın gördüğü "
-                               f"({_camera_name(session, cam)}) uyuşmuyor.")
+                               f"({_camera_name(session, cam)}) uyuşmuyor.", "yanlis_beyan")
     res.checks.append(Check("Kamera", True, "Beyan ile uyumlu" if cam == cat.code
                             else f"Kamera emin değil (%{reading.camera_confidence * 100:.0f}); beyan esas alındı"))
 
     # 3) Metal sensörü
     if not reading.metal_detected:
         res.checks.append(Check("Metal sensörü", False, "Metal algılanmadı"))
-        return reject("suphe", "Metal algılanmadı; elektronik atıklarda metal bulunması beklenir.")
+        return reject("suphe", "Metal algılanmadı; elektronik atıklarda metal bulunması beklenir.", "metal_yok")
     res.checks.append(Check("Metal sensörü", True, "Metal algılandı"))
 
     # 4) Ağırlık
@@ -179,25 +195,25 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
         if not cat.min_weight_kg <= w <= cat.max_weight_kg:
             res.checks.append(Check("Terazi", False, f"{_tr(reading.weight_g)[:-3]} g; beklenen "
                                     f"{_tr(cat.min_weight_kg * 1000)[:-3]}–{_tr(cat.max_weight_kg * 1000)[:-3]} g"))
-            return reject("suphe", f"Ağırlık {cat.name_tr.lower()} için beklenen aralığın dışında.")
+            return reject("suphe", f"Ağırlık {cat.name_tr.lower()} için beklenen aralığın dışında.", "agirlik")
     if cat.typical_weight_kg and w > cat.typical_weight_kg * TYPICAL_FACTOR:
         res.checks.append(Check("Terazi", False, f"{_tr(reading.weight_g)[:-3]} g; tipik ağırlık "
                                 f"{_tr(cat.typical_weight_kg * 1000)[:-3]} g'ın 2,5 katından fazla"))
-        return reject("suphe", f"Ağırlık tipik bir {cat.name_tr.lower()} için çok fazla (ağırlık eklenmiş olabilir).")
+        return reject("suphe", f"Ağırlık tipik bir {cat.name_tr.lower()} için çok fazla (ağırlık eklenmiş olabilir).", "agirlik")
     res.checks.append(Check("Terazi", True, f"{_tr(reading.weight_g)[:-3]} g"))
 
     # 5) Kötüye kullanım sınırı
     if check_rate_limit and reading.citizen:
         wait = cfg.get(session, "bekleme_dk")
-        if wait > 0 and recent_deposit_count(session, None, minutes=wait, citizen=reading.citizen) > 0:
+        if wait > 0 and recent_deposit_count(session, None, minutes=wait, citizen=reading.citizen, now=at) > 0:
             res.checks.append(Check("Kullanım sınırı", False, f"Son {wait:g} dakika içinde zaten atık attı"))
-            return reject("suphe", "Aynı kişi çok kısa sürede tekrar atık attı (kötüye kullanım şüphesi).")
+            return reject("suphe", "Aynı kişi çok kısa sürede tekrar atık attı (kötüye kullanım şüphesi).", "cok_sik")
     if check_rate_limit:
         limit = int(cfg.get(session, "saatlik_limit"))
-        n = recent_deposit_count(session, user_id, citizen=reading.citizen)
+        n = recent_deposit_count(session, user_id, citizen=reading.citizen, now=at)
         if n >= limit:
             res.checks.append(Check("Kullanım sınırı", False, f"Son 1 saatte {n} atık (sınır {limit})"))
-            return reject("suphe", "Kısa sürede çok fazla atık atıldı (kötüye kullanım şüphesi).")
+            return reject("suphe", "Kısa sürede çok fazla atık atıldı (kötüye kullanım şüphesi).", "limit")
         res.checks.append(Check("Kullanım sınırı", True, f"Son 1 saatte {n} atık (sınır {limit})"))
 
     # 6) Batarya: güvenli bölme
@@ -209,7 +225,7 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     # 7) Değer
     if not cat.profiles:
         res.checks.append(Check("Değer", False, "Bu tür için kaynaklı bileşim verisi yok"))
-        return reject("deger", f"{cat.name_tr} için bileşim verisi olmadığından değer hesaplanamıyor.")
+        return reject("deger", f"{cat.name_tr} için bileşim verisi olmadığından değer hesaplanamıyor.", "veri_yok")
     low, rec, lines = _value(session, cat, w)
     kar = cfg.get(session, "kar_payi")
     res.value_low = low
@@ -220,7 +236,7 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     payout = max(res.net_value, 0.0) * (1 - kar)
     if payout < cfg.get(session, "min_odeme_tl"):
         res.checks.append(Check("Değer", False, f"Ödenebilecek tutar {_tr(payout)} {config.CURRENCY}"))
-        return reject("deger", "Atığın değeri işleme maliyetini karşılamıyor. Atık geri verildi.")
+        return reject("deger", "Atığın değeri işleme maliyetini karşılamıyor. Atık geri verildi.", "degersiz")
     res.payout = round(payout, 2)
     res.operator_profit = round(res.net_value - res.payout, 2)
     res.checks.append(Check("Değer", True, f"Net {_tr(res.net_value)} {config.CURRENCY}"))
@@ -228,17 +244,23 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     return res
 
 
-def deposit(session: Session, reading: SensorReading, user_id: int | None) -> DepositResult:
-    """Kararı verir, makine kaydını yazar; kabul edilirse e-atık kaydı oluşturup analiz eder."""
-    res = evaluate(session, reading, user_id)
+def deposit(session: Session, reading: SensorReading, user_id: int | None,
+            at: datetime | None = None) -> DepositResult:
+    """Kararı verir, makine kaydını yazar; kabul edilirse e-atık kaydı oluşturup analiz eder.
+
+    at: işlemin zamanı (otomatik simülasyon geçmiş günleri doldururken kullanır; yoksa şimdi).
+    """
+    res = evaluate(session, reading, user_id, at=at)
     cat = _category(session, reading.category_code)
     dep = MachineDeposit(
         user_id=user_id, citizen_name=reading.citizen, declared_category_id=cat.id, weight_g=reading.weight_g,
         camera_label=reading.camera_label, camera_confidence=reading.camera_confidence,
         metal_detected=reading.metal_detected, scenario=reading.scenario, decision=res.decision,
         reasons="\n".join(res.reasons), value_low=res.value_low or None, net_value=res.net_value or None,
-        payout=res.payout, operator_profit=res.operator_profit,
+        payout=res.payout, operator_profit=res.operator_profit, reject_code=res.reject_code,
     )
+    if at is not None:
+        dep.created_at = at
     session.add(dep)
     session.flush()
     if res.decision in ("kabul", "guvenli_bolme"):
@@ -250,6 +272,10 @@ def deposit(session: Session, reading: SensorReading, user_id: int | None) -> De
         )
         rec.origin = "toplama_noktasi"
         estimation.estimate_record(session, rec.id)
+        if at is not None:
+            rec.created_at = at
+            for rm in session.scalars(select(RecordMaterial).where(RecordMaterial.record_id == rec.id)):
+                rm.created_at = at
         dep.record_id = rec.id
         res.record_id = rec.id
     res.deposit_id = dep.id
@@ -386,9 +412,10 @@ FIRST_NAMES = ["Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Ahmet", "Fatma",
 LAST_NAMES = ["Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Yıldız", "Aydın", "Öztürk", "Arslan", "Doğan",
               "Kılıç", "Aslan", "Koç", "Kurt", "Polat", "Erdem", "Güneş", "Akın", "Tan", "Uçar"]
 
-VISIT_SCENARIOS = {**SCENARIOS, "cok_sik": "Çok sık atık (aynı kişi hemen tekrar dener)"}
-VISIT_WEIGHTS = {"durust": 50, "kamera_emin_degil": 10, "tas": 10, "agirlik_hilesi": 10,
-                 "yanlis_beyan": 10, "cok_sik": 10}
+VISIT_SCENARIOS = {**SCENARIOS, "pil": "Li-iyon pil bırakma (güvenli bölme, ödemesiz)",
+                   "cok_sik": "Çok sık atık (aynı kişi hemen tekrar dener)"}
+VISIT_WEIGHTS = {"durust": 50, "kamera_emin_degil": 10, "pil": 6, "tas": 10, "agirlik_hilesi": 10,
+                 "yanlis_beyan": 8, "cok_sik": 6}
 
 
 @dataclass
@@ -411,6 +438,7 @@ def _truth(session: Session, scenario: str, name: str, reading: SensorReading) -
     seen = _camera_name(session, reading.camera_label)
     return {
         "durust": f"{name} gerçekten bir {declared} bıraktı.",
+        "pil": f"{name} eski bir {declared} bıraktı; pil yangın riski taşıdığı için ayrı toplanır.",
         "kamera_emin_degil": f"{name} gerçekten bir {declared} bıraktı ama atık kirliydi; kamera net göremedi.",
         "tas": f"{name}, {declared} diye beyan edip kutuya elektronik olmayan bir nesne (taş) koydu.",
         "agirlik_hilesi": f"{name} daha çok para almak için {declared} kutusuna ağırlık ekledi.",
@@ -420,24 +448,28 @@ def _truth(session: Session, scenario: str, name: str, reading: SensorReading) -
 
 
 def visit(session: Session, user_id: int | None, scenario: str | None = None,
-          category_code: str | None = None, rng: random.Random | None = None) -> Visit:
+          category_code: str | None = None, rng: random.Random | None = None,
+          at: datetime | None = None, weights: dict | None = None) -> Visit:
     """Uydurma bir ziyaretçi gelir, makineye atık bırakır. Sonuç kaydedilir (işlem sahibi: giriş yapan kullanıcı)."""
     rng = rng or random.Random()
     if scenario is None:
-        scenario = rng.choices(list(VISIT_WEIGHTS), weights=list(VISIT_WEIGHTS.values()))[0]
+        w = weights or VISIT_WEIGHTS
+        scenario = rng.choices(list(w), weights=list(w.values()))[0]
     if scenario not in VISIT_SCENARIOS:
         raise ServiceError(f"Bilinmeyen senaryo: {scenario}")
     name = random_name(rng)
     if scenario == "cok_sik":
         first = generate(session, "durust", category_code, rng=rng)
         first.citizen = name
-        deposit(session, first, user_id)  # ilk atık (kabul edilir)
+        deposit(session, first, user_id, at=at - timedelta(seconds=40) if at else None)  # ilk atık
         reading = generate(session, "durust", first.category_code, rng=rng)
+    elif scenario == "pil":
+        reading = generate(session, "durust", "batarya_li_ion", rng=rng)
     else:
         reading = generate(session, scenario, category_code, rng=rng)
     reading.scenario = scenario
     reading.citizen = name
-    res = deposit(session, reading, user_id)
+    res = deposit(session, reading, user_id, at=at)
     return Visit(citizen=name, scenario=scenario, truth=_truth(session, scenario, name, reading), reading=reading,
                  result=res, declared_name=_category(session, reading.category_code).name_tr,
                  citizen_balance=citizen_balance(session, name))

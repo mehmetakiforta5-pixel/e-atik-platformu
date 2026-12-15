@@ -34,6 +34,13 @@ DEFS = {d.key: d for d in [
                "Bir kullanıcı bir saatte bundan fazla atık atarsa kötüye kullanım şüphesiyle reddedilir."),
     SettingDef("bekleme_dk", "Ziyaretçi bekleme süresi (dakika)", 2, 0, 1440,
                "Aynı ziyaretçi bu süre dolmadan tekrar atık atarsa kötüye kullanım şüphesiyle reddedilir."),
+    SettingDef("ortalama_gunluk_ziyaretci", "Günlük ortalama ziyaretçi (simülasyon)", 20, 1, 500,
+               "Otomatik simülasyonda bir günde gelen ortalama kişi sayısı. Her gün bu sayının çevresinde "
+               "değişir (bazı günler yarısı, bazı günler iki katı); hafta sonları biraz daha kalabalıktır."),
+    SettingDef("kapasite_degerli_kg", "Değerli atık bölmesi kapasitesi (kg)", 250, 1, 10000,
+               "Bölme bu ağırlığa ulaşınca dolu sayılır; %80'i geçince boşaltma uyarısı verilir."),
+    SettingDef("kapasite_pil_kg", "Pil bölmesi kapasitesi (kg)", 6, 0.5, 1000,
+               "Güvenli pil bölmesinin kapasitesi."),
     SettingDef("kamera_esigi", "Kamera güven eşiği", 0.60, 0.0, 1.0,
                "Kamera bu güvenin üstünde farklı bir şey görürse beyan ile uyuşmazlık sayılır."),
 ]}
