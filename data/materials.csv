@@ -1,0 +1,19 @@
+code,name_tr,symbol,aliases,is_hazardous,is_critical_raw_material,used_in,recovery_method,environmental_note
+copper,Bakır,Cu,bakir;bakır;copper;cu,0,1,"Kablolar, devre kartı iletken yolları, motor sargıları, batarya anot folyosu","Mekanik ayırma + pirometalurji (bakır izabesi) ve elektrolitik rafinasyon","AB Kritik Hammaddeler Yasası (2024/1252) listesinde stratejik hammadde."
+aluminium,Alüminyum,Al,aluminyum;alüminyum;aluminum;aluminium;al,0,1,"Kasa ve şasi, soğutucular, batarya katot folyosu","Girdap akımı (eddy current) ile ayırma + yeniden ergitme","Birincil üretimi çok enerji yoğundur; ikincil üretim enerji tasarrufu sağlar."
+iron,Demir,Fe,demir;iron;fe,0,0,"Vidalar, şasi, manyetik parçalar","Manyetik ayırma + çelik üretiminde hurda olarak kullanım",
+steel,Çelik,,celik;çelik;steel,0,0,"Kasa, şasi, braketler","Manyetik ayırma + elektrik ark ocağı",
+plastic,Plastik (karışık),,plastik;plastic;polimer;polymer,0,0,"Kasa, kablo yalıtımı, devre kartı reçinesi","Mekanik geri dönüşüm veya enerji geri kazanımı","Bromlu alev geciktirici içerebilir; ayrıştırma zordur."
+gold,Altın,Au,altin;altın;gold;au,0,0,"Konnektörler, işlemci ve bellek bacakları, kaplamalar","Bakır izabesi içinde toplanır, ardından değerli metal rafinasyonu","E-atıktaki konsantrasyonu birincil cevherden yüksektir."
+silver,Gümüş,Ag,gumus;gümüş;silver;ag,0,0,"Lehim, kondansatörler, iletken pastalar","Bakır izabesi + değerli metal rafinasyonu",
+palladium,Paladyum,Pd,paladyum;palladium;pd,0,1,"Çok katmanlı seramik kondansatörler (MLCC), kaplamalar","Bakır izabesi + değerli metal rafinasyonu","Platin grubu metal; AB kritik hammadde listesinde."
+platinum,Platin,Pt,platin;platinum;pt,0,1,"Sabit disk plakaları, bazı sensörler","Değerli metal rafinasyonu","Platin grubu metal; AB kritik hammadde listesinde."
+nickel,Nikel,Ni,nikel;nickel;ni,0,1,"Kaplamalar, batarya katotları (NMC)","Pirometalurji veya hidrometalurji",
+lithium,Lityum,Li,lityum;lithium;li,0,1,"Lityum-iyon batarya katodu ve elektroliti","Hidrometalurji (liç ve çöktürme)","Yanlış depolanan Li-iyon bataryalar yangın riski taşır."
+cobalt,Kobalt,Co,kobalt;cobalt;co,1,1,"Lityum-iyon batarya katodu (LiCoO2, NMC)","Hidrometalurji veya pirometalurji","AB kritik hammadde listesinde; arz riski yüksek."
+tin,Kalay,Sn,kalay;tin;sn,0,0,Lehim,"Bakır izabesi yan ürünü olarak",
+zinc,Çinko,Zn,cinko;çinko;zinc;zn,0,0,"Kaplamalar, alaşımlar","Pirometalurji",
+lead,Kurşun,Pb,kursun;kurşun;lead;pb,1,0,"Eski lehimler, eski CRT camı","Kontrollü pirometalurji","Toksik ağır metal; ayrı yönetilmelidir."
+chromium,Krom,Cr,krom;chromium;cr,1,0,"Kaplamalar, alaşımlar","Pirometalurji","Altı değerlikli formu (Cr VI) kanserojendir."
+manganese,Manganez,Mn,manganez;manganese;mn,0,1,"Batarya katotları (LMO, NMC)",Hidrometalurji,
+graphite,Grafit,C,grafit;graphite;karbon,0,1,"Lityum-iyon batarya anodu","Hidrometalurji sonrası kalıntıdan ayırma","Doğal grafit AB kritik hammadde listesinde."

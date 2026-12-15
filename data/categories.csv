@@ -1,0 +1,14 @@
+code,name_tr,description,typical_weight_kg,weight_source,contains_battery_risk
+cep_telefonu,Cep telefonu,"Akıllı veya tuşlu telefon (bütün cihaz).",0.12,S4,1
+telefon_devre_karti,Telefon devre kartı,"Telefondan sökülmüş ana devre kartı (PCB).",,,0
+bilgisayar_anakarti,Bilgisayar anakartı,"Masaüstü/dizüstü bilgisayar anakartı (PC kartı).",,,0
+elektronik_devre_karti,Elektronik devre kartı (genel),"Türü bilinmeyen diğer devre kartları.",,,0
+dizustu_bilgisayar,Dizüstü bilgisayar,"Bütün dizüstü bilgisayar.",3.5,S4,1
+masaustu_bilgisayar,Masaüstü bilgisayar,"Kasa ve içindeki bileşenler.",,,0
+tablet,Tablet,"Bütün tablet cihazı.",0.5,S4,1
+sabit_disk,Sabit disk (HDD),"Manyetik sabit disk.",0.58,S4,0
+batarya_li_ion,Lityum-iyon batarya,"Telefon, dizüstü vb. Li-iyon pil/batarya.",,,1
+sarj_cihazi,Şarj cihazı / adaptör,"Telefon ve bilgisayar şarj adaptörleri.",,,0
+kablo,Elektronik kablo,"Güç, veri ve şarj kabloları.",,,0
+kucuk_ev_aleti,Küçük ev aleti,"Saç kurutma makinesi, ütü, tost makinesi, elektrikli süpürge vb.",,,0
+diger,Diğer elektronik bileşen,"Yukarıdaki kategorilere uymayan parçalar.",,,0

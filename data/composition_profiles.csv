@@ -1,0 +1,35 @@
+category_code,material_code,typical_g_per_kg,min_g_per_kg,max_g_per_kg,data_type,source_code,note
+cep_telefonu,iron,70,,,derleme_literatur,S2,"%7 Fe. Tek değer, aralık yok."
+cep_telefonu,aluminium,30,,,derleme_literatur,S2,%3 Al
+cep_telefonu,copper,130,,,derleme_literatur,S2,%13 Cu
+cep_telefonu,plastic,430,,,derleme_literatur,S2,%43 plastik
+cep_telefonu,silver,3.0,,,derleme_literatur,S2,3000 ppm Ag
+cep_telefonu,gold,0.32,,,derleme_literatur,S2,320 ppm Au
+cep_telefonu,palladium,0.12,,,derleme_literatur,S2,120 ppm Pd
+telefon_devre_karti,copper,335.2,261.2,409.2,olcum_literatur,S1,ortalama ± 1 standart sapma (74.0)
+telefon_devre_karti,iron,23.2,8.0,38.4,olcum_literatur,S1,± 15.2
+telefon_devre_karti,aluminium,14.1,10.6,17.6,olcum_literatur,S1,± 3.5
+telefon_devre_karti,tin,31.6,18.1,45.1,olcum_literatur,S1,± 13.5
+telefon_devre_karti,nickel,25.0,11.9,38.1,olcum_literatur,S1,± 13.1
+telefon_devre_karti,zinc,19.2,1.9,36.5,olcum_literatur,S1,± 17.3
+telefon_devre_karti,lead,12.0,3.3,20.7,olcum_literatur,S1,± 8.7
+telefon_devre_karti,chromium,1.7,0,5.8,olcum_literatur,S1,"± 4.1 (alt sınır 0'a kırpıldı)"
+telefon_devre_karti,cobalt,0.21,0.03,0.39,olcum_literatur,S1,± 0.18
+telefon_devre_karti,silver,3.6,1.6,5.6,olcum_literatur,S1,± 2.0
+telefon_devre_karti,gold,1.4,0.65,2.15,olcum_literatur,S1,± 0.75
+telefon_devre_karti,palladium,0.29,0.06,0.52,olcum_literatur,S1,± 0.23
+telefon_devre_karti,platinum,0.03,0.02,0.04,olcum_literatur,S1,± 0.01
+bilgisayar_anakarti,iron,70,,,derleme_literatur,S2,"PC kartı: %7 Fe"
+bilgisayar_anakarti,aluminium,50,,,derleme_literatur,S2,%5 Al
+bilgisayar_anakarti,copper,180,,,derleme_literatur,S2,%18 Cu
+bilgisayar_anakarti,plastic,230,,,derleme_literatur,S2,%23 plastik
+bilgisayar_anakarti,silver,0.9,,,derleme_literatur,S2,900 ppm Ag
+bilgisayar_anakarti,gold,0.2,,,derleme_literatur,S2,200 ppm Au
+bilgisayar_anakarti,palladium,0.08,,,derleme_literatur,S2,80 ppm Pd
+batarya_li_ion,lithium,42.5,15,70,derleme_literatur,S3,"Aralık %1,5-7. Tipik değer aralığın ORTA NOKTASIDIR (proje varsayımı)."
+batarya_li_ion,cobalt,125,50,200,derleme_literatur,S3,"Aralık %5-20. Tipik = orta nokta (varsayım). LCO kimyasında üst sınıra yakın olabilir."
+batarya_li_ion,nickel,80,10,150,derleme_literatur,S3,"Aralık %1-15 (tablo). Tipik = orta nokta (varsayım). LCO pillerde düşük olabilir."
+batarya_li_ion,manganese,75,50,100,derleme_literatur,S3,"Aralık %5-10 (tablo). Tipik = orta nokta (varsayım). LCO pillerde bulunmayabilir."
+batarya_li_ion,copper,90,80,100,derleme_literatur,S3,"Bakır akım toplayıcı folyo %8-10."
+batarya_li_ion,aluminium,65,50,80,derleme_literatur,S3,"Alüminyum akım toplayıcı folyo %5-8 (kaplamadaki Al hariç)."
+batarya_li_ion,graphite,160,150,170,derleme_literatur,S3,Grafit %15-17

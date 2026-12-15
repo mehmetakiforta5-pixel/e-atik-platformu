@@ -1,0 +1,11 @@
+material_code,price_per_kg,currency,price_date,source_code,note
+gold,34070,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması. Kullanmadan önce güncelleyin."
+palladium,23214,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
+platinum,37607,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
+silver,514,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
+copper,5.2,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
+aluminium,1.5,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
+plastic,1.2,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
+iron,0.12,EUR,2014-08-31,S4,"ESKİ FİYAT: Kaynakta 'çelik/demir' olarak tek fiyat."
+steel,0.12,EUR,2014-08-31,S4,"ESKİ FİYAT: Kaynakta 'çelik/demir' olarak tek fiyat."
+tin,17,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."

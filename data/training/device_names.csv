@@ -1,0 +1,156 @@
+text,category_code
+iPhone 11,cep_telefonu
+iphone 12 pro max,cep_telefonu
+Apple iPhone 8 kırık ekran,cep_telefonu
+Samsung Galaxy S21,cep_telefonu
+samsung galaxy a52 telefon,cep_telefonu
+Xiaomi Redmi Note 10,cep_telefonu
+Huawei P30 Lite cep telefonu,cep_telefonu
+Nokia 3310 tuşlu telefon,cep_telefonu
+eski tuşlu cep telefonu,cep_telefonu
+akıllı telefon bozuk,cep_telefonu
+Oppo A74 smartphone,cep_telefonu
+Realme 8 mobil telefon,cep_telefonu
+General Mobile GM 20,cep_telefonu
+Sony Xperia Z3,cep_telefonu
+Motorola Moto G7,cep_telefonu
+ekranı kırık android telefon,cep_telefonu
+OnePlus 7T,cep_telefonu
+Reeder P13 telefon,cep_telefonu
+iphone anakartı,telefon_devre_karti
+telefon anakartı,telefon_devre_karti
+cep telefonu devre kartı,telefon_devre_karti
+Samsung telefon ana kart,telefon_devre_karti
+telefon PCB,telefon_devre_karti
+xiaomi anakart sökülmüş,telefon_devre_karti
+mobile phone PCB board,telefon_devre_karti
+telefondan çıkan devre kartı,telefon_devre_karti
+iphone logic board,telefon_devre_karti
+telefon mainboard,telefon_devre_karti
+akıllı telefon kartı,telefon_devre_karti
+huawei telefon devre kartı,telefon_devre_karti
+ASUS B450 anakart,bilgisayar_anakarti
+MSI Z390 bilgisayar anakartı,bilgisayar_anakarti
+Gigabyte H310 motherboard,bilgisayar_anakarti
+masaüstü pc anakartı,bilgisayar_anakarti
+laptop anakartı,bilgisayar_anakarti
+dizüstü bilgisayar ana kartı,bilgisayar_anakarti
+eski bilgisayar anakartı,bilgisayar_anakarti
+ASRock B550M motherboard,bilgisayar_anakarti
+PC mainboard,bilgisayar_anakarti
+bilgisayar ana kartı işlemcili,bilgisayar_anakarti
+Intel anakart LGA1151,bilgisayar_anakarti
+notebook mainboard,bilgisayar_anakarti
+modem devre kartı,elektronik_devre_karti
+televizyon kartı,elektronik_devre_karti
+TV power kartı,elektronik_devre_karti
+çamaşır makinesi elektronik kartı,elektronik_devre_karti
+yazıcı devre kartı,elektronik_devre_karti
+router PCB,elektronik_devre_karti
+klima kontrol kartı,elektronik_devre_karti
+arduino kartı,elektronik_devre_karti
+genel devre kartı hurdası,elektronik_devre_karti
+uydu alıcısı kartı,elektronik_devre_karti
+DVD oynatıcı devre kartı,elektronik_devre_karti
+elektronik kart parçası,elektronik_devre_karti
+Lenovo ThinkPad T480,dizustu_bilgisayar
+HP Pavilion 15 laptop,dizustu_bilgisayar
+Dell Inspiron 3542 dizüstü,dizustu_bilgisayar
+Asus VivoBook notebook,dizustu_bilgisayar
+MacBook Air 2015,dizustu_bilgisayar
+Acer Aspire 5 dizüstü bilgisayar,dizustu_bilgisayar
+eski laptop çalışmıyor,dizustu_bilgisayar
+Toshiba Satellite notebook,dizustu_bilgisayar
+Casper Nirvana dizüstü,dizustu_bilgisayar
+Monster Abra A5 laptop,dizustu_bilgisayar
+MSI oyun laptopu,dizustu_bilgisayar
+HP EliteBook dizüstü bilgisayar,dizustu_bilgisayar
+masaüstü bilgisayar kasası,masaustu_bilgisayar
+Dell OptiPlex masaüstü pc,masaustu_bilgisayar
+eski pc kasa,masaustu_bilgisayar
+oyun bilgisayarı kasası,masaustu_bilgisayar
+HP ProDesk desktop,masaustu_bilgisayar
+ofis bilgisayarı kasa,masaustu_bilgisayar
+desktop computer tower,masaustu_bilgisayar
+Lenovo ThinkCentre masaüstü,masaustu_bilgisayar
+all in one bilgisayar,masaustu_bilgisayar
+Casper Excalibur masaüstü,masaustu_bilgisayar
+iPad Air 2,tablet
+Samsung Galaxy Tab A,tablet
+Lenovo Tab M10 tablet,tablet
+huawei matepad,tablet
+çocuk tableti,tablet
+iPad mini 4,tablet
+amazon kindle fire tablet,tablet
+eski android tablet,tablet
+Xiaomi Pad 5,tablet
+tablet bilgisayar kırık,tablet
+Seagate Barracuda 1TB HDD,sabit_disk
+WD Blue 500GB sabit disk,sabit_disk
+harddisk 2.5 inç,sabit_disk
+laptop harddiski,sabit_disk
+Toshiba hard disk,sabit_disk
+eski sabit disk,sabit_disk
+3.5 inç HDD,sabit_disk
+hdd bozuk,sabit_disk
+Western Digital harici disk,sabit_disk
+Hitachi sabit sürücü,sabit_disk
+telefon bataryası,batarya_li_ion
+iPhone batarya,batarya_li_ion
+laptop bataryası,batarya_li_ion
+lityum iyon pil,batarya_li_ion
+şişmiş telefon pili,batarya_li_ion
+18650 pil,batarya_li_ion
+powerbank,batarya_li_ion
+Samsung batarya EB-BG,batarya_li_ion
+li-ion battery pack,batarya_li_ion
+dizüstü pil,batarya_li_ion
+elektrikli scooter bataryası,batarya_li_ion
+tablet bataryası,batarya_li_ion
+iPhone şarj adaptörü,sarj_cihazi
+Samsung hızlı şarj aleti,sarj_cihazi
+laptop şarj adaptörü,sarj_cihazi
+telefon şarj cihazı,sarj_cihazi
+USB şarj başlığı,sarj_cihazi
+notebook adaptör,sarj_cihazi
+power adapter 65W,sarj_cihazi
+araç şarj cihazı,sarj_cihazi
+eski nokia şarj aleti,sarj_cihazi
+güç adaptörü 12V,sarj_cihazi
+kablosuz şarj pedi,sarj_cihazi
+USB kablosu,kablo
+Type-C şarj kablosu,kablo
+HDMI kablo,kablo
+uzatma kablosu,kablo
+güç kablosu,kablo
+lightning kablo,kablo
+ethernet kablosu cat6,kablo
+eski bakır kablo,kablo
+VGA kablosu,kablo
+micro usb data kablosu,kablo
+priz kablosu,kablo
+ses kablosu aux,kablo
+saç kurutma makinesi,kucuk_ev_aleti
+ütü,kucuk_ev_aleti
+Philips buharlı ütü,kucuk_ev_aleti
+tost makinesi,kucuk_ev_aleti
+elektrikli süpürge,kucuk_ev_aleti
+kettle su ısıtıcı,kucuk_ev_aleti
+blender,kucuk_ev_aleti
+kahve makinesi,kucuk_ev_aleti
+mikser,kucuk_ev_aleti
+traş makinesi,kucuk_ev_aleti
+saç düzleştirici,kucuk_ev_aleti
+Arzum çay makinesi,kucuk_ev_aleti
+elektrikli diş fırçası,kucuk_ev_aleti
+bluetooth kulaklık,diger
+fare mouse,diger
+klavye,diger
+kumanda,diger
+webcam,diger
+hoparlör,diger
+akıllı saat,diger
+oyun kolu,diger
+RAM bellek,diger
+USB bellek flash,diger
+elektronik oyuncak,diger

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Yerel veritabanı ve eğitilmiş model (kurulumda yeniden oluşturulur)
+instance/
+models/*.joblib
+
+# Gizli ayarlar
+.env
+.streamlit/secrets.toml
+
+# Sistem / editör
+.DS_Store
+.vscode/
+.idea/
