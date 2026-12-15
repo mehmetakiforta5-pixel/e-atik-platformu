@@ -32,7 +32,7 @@ E-atıkların materyal içeriği ve ekonomik değeri, tek tek ürün düzeyinde 
 |---|---|---|
 | Sınıflandırma | Doğruluk, makro F1, karışıklık matrisi | `scripts/evaluate_classifier.py` + gerçek kullanıcı kayıtlarından **ayrı** test seti |
 | Bileşim tahmini | MAPE, aralık kapsama oranı | Literatürde ölçüm verisi olan **farklı** çalışmalarla veya laboratuvar ölçümüyle karşılaştırma |
-| Hesaplama tutarlılığı | Birim testleri (%100 geçme) | `pytest` (şu an 41 test) |
+| Hesaplama tutarlılığı | Birim testleri (%100 geçme) | `pytest` (şu an 64 test) |
 | Veri kalitesi | Analiz edilen kayıt, tartılmış ağırlık, onaylı kategori ve ölçüm satırı oranları | Panelde otomatik |
 | Kullanılabilirlik | SUS (System Usability Scale) puanı | 10–20 kullanıcıyla anket |
 

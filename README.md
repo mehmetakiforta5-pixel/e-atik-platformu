@@ -2,7 +2,7 @@
 
 Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür verisiyle** materyal bileşiminin tahmin edildiği, geri kazanılabilir materyallerin ekonomik değerinin hesaplandığı ve sonuçların panelde raporlandığı, tamamen Python ile yazılmış bir platform.
 
-> Bu depo bir üniversite öğrenci projesinin (TÜBİTAK 2242 hedefli) ilk çalışan sürümüdür (v0.1).
+> Bu depo bir üniversite öğrenci projesidir (v0.2).
 
 ## Temel ilkeler
 
@@ -16,7 +16,12 @@ Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür veri
 
 ## Özellikler
 
-- **E-atık kaydı:** ad, kategori, marka/model, adet, ağırlık (tartıldı mı?), durum, tarih
+- **Ana ekran:** her şeye kutucuklardan ulaşılır (sol menü yok); özet göstergeler, materyal grafiği, "dikkat gerektirenler" listesi ve asistan
+- **Açık / koyu tema:** her kullanıcı Ayarlar'dan seçer, seçimi hesabına kaydedilir
+- **Ekle:** üç tür giriş: **cihaz** (telefon, laptop…), **parça** (kablo, devre kartı, batarya…) veya doğrudan **materyal** (örn. 500 g bakır). Marka ve model sorulmaz
+- **Akıllı Toplama Noktası (simülasyon):** halka açık bir toplama makinesinin yazılım simülasyonu. Sanal terazi, kamera ve metal sensörü değerlerine göre atığı kabul eder veya geri verir (taş koyma, ağırlık hilesi, yanlış beyan, kısa sürede çok atık). Kabul edilen atık için tahminin **alt sınırı** üzerinden, işletme kâr payı düşülerek **sanal bakiye** ödenir. Hazır senaryolar ve yönetici için toplu senaryo testi vardır
+- **Asistan:** "En değerli materyal hangisi?", "Bakır fiyatı ne?", "Atığım neden reddedildi?" gibi soruları sistemin kendi verisinden cevaplar; anahtar gerektirmez. İsteğe bağlı Gemini bağlantısıyla serbest sorular da cevaplanır. Asistan **kayıt yapmaz** (bu, ayrı geliştirilecek doğal dil projesinin konusudur)
+- **E-atık kaydı:** ad, kategori, adet, ağırlık (tartıldı mı?), durum, tarih
 - **Yapay zekâ ile kategori önerisi:** TF-IDF + lojistik regresyon (scikit-learn). Emin olmadığında kullanıcıdan onay ister. Kullanıcı onayları yeni eğitim verisi olur.
 - **Materyal bileşimi tahmini:** `ağırlık × kaynaktaki g/kg`, belirsizlik aralığı ve güven düzeyiyle
 - **Gerçek ölçüm girişi:** ölçüm yöntemi zorunludur ve aynı materyalin tahmininin yerini alır
@@ -35,6 +40,22 @@ Elektronik atıkların dijital olarak kaydedildiği, **kaynaklı literatür veri
    **macOS:** `baslat.command` dosyasına sağ tıklayıp **Aç** seçin. Linux'ta terminalden `./baslat.command` çalıştırın.
 4. İlk açılışta paketler yüklenir (internet gerekir, birkaç dakika sürebilir). Sonraki açılışlar hızlıdır.
 5. Tarayıcıda `http://localhost:8501` açılır. İlk ekranda yönetici hesabınızı oluşturun.
+
+## Asistan için Gemini anahtarı (isteğe bağlı)
+
+Anahtar olmadan asistan yerleşik modda çalışır. Serbest sorular için proje klasöründe `.streamlit/secrets.toml` dosyası oluşturup şunu yazın (bu dosya GitHub'a **yüklenmez**):
+
+```toml
+GEMINI_API_KEY = "anahtarınız"
+```
+
+## Örnek veri
+
+Gösterim için son aylara yayılmış örnek kayıtlar ve toplama noktası işlemleri üretmek isterseniz:
+
+```bash
+python scripts/demo_data.py          # giriş: demo / demo12345
+```
 
 ## Elle kurulum
 
@@ -95,7 +116,7 @@ e-atik-platformu/
 │   ├── seed.py             # data/*.csv dosyalarını veritabanına yükler
 │   ├── services/           # kayıt, tahmin, değer, istatistik, rapor, hareketler, kullanıcı
 │   └── ai/                 # sınıflandırıcı ve zaman serisi eğilim tahmini
-├── app/streamlit_app.py    # web arayüzü
+├── app/                    # web arayüzü: streamlit_app.py (giriş), ui.py (tema), ekranlar/ (sayfalar)
 ├── api/main.py             # REST API (FastAPI)
 ├── data/                   # KAYNAKLI başlangıç verileri (CSV, GitHub'da izlenebilir)
 ├── scripts/                # kurulum, eğitim ve değerlendirme betikleri
@@ -113,7 +134,8 @@ e-atik-platformu/
 
 ## Bilinen sınırlılıklar (v0.1)
 
-- Bileşim verisi yalnızca **cep telefonu, telefon devre kartı, bilgisayar anakartı ve Li-iyon batarya** için var. Diğer kategoriler için kaynaklı veri eklenmesi gerekiyor.
+- Bileşim verisi yalnızca **cep telefonu, telefon devre kartı, bilgisayar anakartı, Li-iyon batarya ve kablo** için var. Diğer kategoriler (şarj cihazı, dizüstü, küçük ev aleti…) için kaynaklı veri eklenmesi gerekiyor; toplama noktası bu türleri "değer hesaplanamıyor" diye geri verir.
+- Toplama noktası bir **simülasyondur**: sensör değerleri gerçek ölçüm değildir; kabul aralıkları, işlem maliyeti ve kâr payı işletme varsayımlarıdır (Yönetim › Toplama noktası). Toplu test sonuçları kendi ürettiğimiz sentetik senaryolardaki başarıyı gösterir.
 - Başlangıç fiyatları **2014 ortalamalarıdır** (Cucchiella vd., 2015). Kullanmadan önce Yönetim > Fiyatlar bölümünden güncel fiyat girin.
 - Geri kazanım oranları kaynaklı bir değer girilene kadar **boştur**. Bu durumda "geri kazanılabilir miktar" yerine "teorik içerik" gösterilir.
 - Sınıflandırıcı, ekibin hazırladığı 155 örnekle eğitilmiştir. Bilimsel değerlendirme için gerçek kullanıcı kayıtlarından ayrı bir test seti gerekir.

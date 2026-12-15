@@ -80,6 +80,9 @@ def seed_all(session: Session, data_dir: Path | None = None) -> dict:
         obj.typical_weight_kg = _float_or_none(row["typical_weight_kg"])
         obj.weight_source_id = sources[row["weight_source"]].id if row["weight_source"] else None
         obj.contains_battery_risk = _bool(row["contains_battery_risk"])
+        obj.kind = row.get("kind") or "cihaz"
+        obj.min_weight_kg = _float_or_none(row.get("min_weight_kg"))
+        obj.max_weight_kg = _float_or_none(row.get("max_weight_kg"))
         session.add(obj)
         categories[row["code"]] = obj
     session.flush()
@@ -144,6 +147,11 @@ def seed_all(session: Session, data_dir: Path | None = None) -> dict:
             existing.add((row["text"], cat.id))
             n += 1
     counts["yeni_egitim_ornegi"] = n
+
+    # 7) Varsayılan ayarlar (yalnızca eksik olanlar eklenir; yöneticinin değiştirdikleri korunur)
+    from ewaste.services.settings import ensure_defaults
+
+    counts["yeni_ayar"] = ensure_defaults(session)
 
     session.flush()
     return counts

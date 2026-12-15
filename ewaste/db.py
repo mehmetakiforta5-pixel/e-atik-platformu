@@ -48,10 +48,38 @@ def configure(url: str) -> None:
 
 
 def init_db() -> None:
-    """Tabloları oluşturur (zaten varsa dokunmaz)."""
+    """Tabloları oluşturur ve eski sürümle kurulmuş veritabanına yeni sütunları ekler."""
     from ewaste import models  # noqa: F401  (tabloların tanınması için içe aktarılır)
 
     Base.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+def _add_missing_columns() -> None:
+    """Basit geçiş (migration): yeni sürümde eklenen sütunlar eski veritabanında yoksa ekler.
+
+    Var olan veriler korunur; yeni sütunlar varsayılan değerle doldurulur.
+    """
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in existing:
+                    continue
+                ddl = f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}'
+                default = getattr(col.default, "arg", None)
+                if isinstance(default, bool):
+                    ddl += f" DEFAULT {int(default)}"
+                elif isinstance(default, (int, float)):
+                    ddl += f" DEFAULT {default}"
+                elif isinstance(default, str):
+                    ddl += " DEFAULT '" + default.replace("'", "''") + "'"
+                conn.execute(text(ddl))
 
 
 @contextmanager

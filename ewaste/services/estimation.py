@@ -96,6 +96,24 @@ def estimate_record(session: Session, record_id: int, save: bool = True) -> Esti
     weight_kg, basis = _weight_for(record)
     result = EstimationResult(record_id=record.id, ok=False, weight_kg=weight_kg, weight_basis=basis)
 
+    if record.item_type == "materyal":
+        # Doğrudan materyal girişi: tahmin yok, girilen miktar gösterilir
+        for rm in record.materials:
+            rate = rm.material.recovery_rate
+            if save:
+                rm.recoverable_g = rm.quantity_g * rate if rate is not None else None
+            result.items.append(MaterialEstimate(
+                material_code=rm.material.code, material_name=rm.material.name_tr, value_type=rm.value_type,
+                quantity_g=rm.quantity_g, min_g=None, max_g=None,
+                recoverable_g=rm.quantity_g * rate if rate is not None else None,
+                confidence=rm.confidence or 1.0,
+                confidence_level="Ölçüm" if rm.value_type == "olcum" else "Beyan",
+                source=rm.note or "Kullanıcı girişi", note=rm.note or "",
+            ))
+        result.ok = bool(result.items)
+        result.explanation = "Doğrudan materyal girişi: miktar girildiği gibi kullanılır, tahmin yapılmaz."
+        return result
+
     if record.category is None:
         result.warnings.append("Kategori belirlenmeden tahmin yapılamaz.")
         return result

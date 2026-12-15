@@ -29,6 +29,7 @@ API_KEY = os.getenv("EWASTE_API_KEY", "")
 
 CLASSIFIER_PATH = MODELS_DIR / "category_classifier.joblib"
 
-# Yapay zekâ sınıflandırıcısının önerisinin "emin" sayılması için gereken en düşük olasılık.
-# Bunun altında kullanıcıdan onay istenir (insan denetimi).
-CLASSIFIER_MIN_CONFIDENCE = float(os.getenv("EWASTE_CLASSIFIER_MIN_CONFIDENCE", "0.6"))
+# Yapay zekâ önerisinin "emin" sayılması için gereken koşullar. Emin değilse kullanıcı seçer (insan denetimi).
+# Kural: en olası kategori en az %40 olmalı VE ikinci tahmini en az 15 puan geçmeli.
+CLASSIFIER_MIN_CONFIDENCE = float(os.getenv("EWASTE_CLASSIFIER_MIN_CONFIDENCE", "0.4"))
+CLASSIFIER_MIN_MARGIN = float(os.getenv("EWASTE_CLASSIFIER_MIN_MARGIN", "0.15"))

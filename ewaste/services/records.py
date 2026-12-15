@@ -69,6 +69,47 @@ def create_record(
     return record
 
 
+def create_material_record(
+    session: Session,
+    material: "int | str",
+    quantity: float,
+    unit: str,
+    user_id: int | None = None,
+    is_measured: bool = True,
+    notes: str | None = None,
+) -> WasteRecord:
+    """Doğrudan materyal girişi (örn. 500 g bakır). Tahmin yapılmaz; miktar kaydın kendisidir.
+
+    is_measured=False ise miktar kullanıcı beyanıdır ve 'tahmin' olarak işaretlenir.
+    """
+    mat = get_material(session, material)
+    grams = to_grams(quantity, unit)
+    if grams <= 0:
+        raise ServiceError("Miktar sıfırdan büyük olmalıdır.")
+    record = WasteRecord(
+        name=mat.name_tr,
+        item_type="materyal",
+        user_id=user_id,
+        quantity=1,
+        weight_kg=grams / 1000,
+        weight_is_measured=bool(is_measured),
+        status="analiz_edildi",
+        notes=(notes or "").strip() or None,
+    )
+    rate = mat.recovery_rate
+    record.materials.append(RecordMaterial(
+        material_id=mat.id,
+        value_type="olcum" if is_measured else "tahmin",
+        quantity_g=grams,
+        recoverable_g=grams * rate if rate is not None else None,
+        confidence=1.0 if is_measured else 0.85,
+        note="Tartılarak girildi." if is_measured else "Kullanıcı beyanı (tartılmadı).",
+    ))
+    session.add(record)
+    session.flush()
+    return record
+
+
 def get_record(session: Session, record_id: int, user_id: int | None = None, is_admin: bool = True) -> WasteRecord:
     record = session.get(WasteRecord, record_id)
     if record is None:

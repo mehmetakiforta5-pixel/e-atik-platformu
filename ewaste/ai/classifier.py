@@ -122,7 +122,8 @@ def classify(session: Session, text: str, top_k: int = 3) -> ClassificationResul
     names = {c.code: c.name_tr for c in session.scalars(select(Category))}
     preds = [Prediction(model.classes_[i], names.get(model.classes_[i], model.classes_[i]), float(proba[i]))
              for i in order]
-    confident = preds[0].probability >= config.CLASSIFIER_MIN_CONFIDENCE
+    margin = preds[0].probability - (preds[1].probability if len(preds) > 1 else 0.0)
+    confident = preds[0].probability >= config.CLASSIFIER_MIN_CONFIDENCE and margin >= config.CLASSIFIER_MIN_MARGIN
     msg = (f"Yapay zekâ önerisi: {preds[0].category_name} (%{preds[0].probability * 100:.0f})."
            if confident else
            f"Model emin değil (en yüksek olasılık %{preds[0].probability * 100:.0f}). Lütfen kategoriyi seçin.")

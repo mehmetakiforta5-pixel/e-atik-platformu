@@ -12,6 +12,7 @@ Bu belge sistemdeki her sayının nereden geldiğini, nasıl kullanıldığını
 | S4 | Cucchiella vd. (2015), *RSER* 51:263-272, [doi:10.1016/j.rser.2015.06.010](https://doi.org/10.1016/j.rser.2015.06.010) | Ortalama ürün ağırlıkları, örnek fiyatlar | Fiyatlar **2014** ortalaması, yalnızca örnek |
 | S5 | Quintero-Almanza vd. (2019), *Batteries* 5(2):44, [doi:10.3390/batteries5020044](https://doi.org/10.3390/batteries5020044) | Bataryanın telefon ağırlığındaki payı (%21,12) | Henüz hesaplamada kullanılmıyor; bilgi amaçlı |
 | S6 | Umicore, "When your phone stops ringing" | Makullük kontrolü (aşağıda) | Endüstriyel **geri kazanılan** miktar, içerik değil |
+| S8 | Cesaro vd. (2019), *Environ. Sci. Pollut. Res.* 26(11):11042-11052, [doi:10.1007/s11356-019-04282-3](https://doi.org/10.1007/s11356-019-04282-3), Tablo 3 (orijinal: Hischier vd., 2007, ecoinvent) | Kablo bakır oranı | **İkincil kaynak.** Güç kablosu %19,9, ağ %43,8, yazıcı kablosu %47,2 bakır. Tipik = ortalama (varsayım) |
 | S7 | Baldé vd. (2024), *Global E-waste Monitor 2024*, ITU & UNITAR | Arka plan istatistikleri | 2022: 62 Mt e-atık, %22,3 belgelenmiş geri dönüşüm |
 
 ## Hangi kategoride veri var?
@@ -22,8 +23,9 @@ Bu belge sistemdeki her sayının nereden geldiğini, nasıl kullanıldığını
 | Telefon devre kartı | S1 (12 materyal, aralıklı) | yok, kullanıcı girmeli |
 | Bilgisayar anakartı | S2 (7 materyal, aralıksız) | yok |
 | Li-iyon batarya | S3 (7 materyal, aralıklı) | yok |
+| Kablo | S8 (bakır + plastik, aralıklı) | yok |
 | Dizüstü, tablet, sabit disk | **yok** | S4 |
-| Şarj cihazı, kablo, küçük ev aleti, genel devre kartı, masaüstü | **yok** | yok |
+| Şarj cihazı, küçük ev aleti, genel devre kartı, masaüstü | **yok** | yok |
 
 Veri olmayan kategorilerde sistem **tahmin üretmez**. Kullanıcı ölçüm girebilir.
 

@@ -100,6 +100,10 @@ class Category(Base):
     typical_weight_kg: Mapped[float | None] = mapped_column(Float)
     weight_source_id: Mapped[int | None] = mapped_column(ForeignKey("sources.id"))
     contains_battery_risk: Mapped[bool] = mapped_column(Boolean, default=False)
+    kind: Mapped[str] = mapped_column(String(10), default="cihaz")  # "cihaz" veya "parca"
+    # Toplama noktasının kabul edeceği ağırlık aralığı (İŞLETME KURALI, bilimsel veri değil)
+    min_weight_kg: Mapped[float | None] = mapped_column(Float)
+    max_weight_kg: Mapped[float | None] = mapped_column(Float)
 
     weight_source: Mapped[Source | None] = relationship()
     profiles: Mapped[list["CompositionProfile"]] = relationship(back_populates="category")
@@ -133,6 +137,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True)
     password_hash: Mapped[str] = mapped_column(String(300))
     role: Mapped[str] = mapped_column(String(10), default="user")  # "user" veya "admin"
+    theme: Mapped[str] = mapped_column(String(10), default="acik")  # "acik" veya "koyu"
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
@@ -165,6 +170,10 @@ class WasteRecord(Base):
     weight_is_measured: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(40), default="kayit")
     notes: Mapped[str | None] = mapped_column(Text)
+    # Ne girildi? "cihaz" (telefon...), "parca" (kablo, kart...) veya "materyal" (doğrudan bakır...)
+    item_type: Mapped[str] = mapped_column(String(10), default="cihaz")
+    # Nereden geldi? "manuel" (form) veya "toplama_noktasi" (makine simülasyonu)
+    origin: Mapped[str] = mapped_column(String(20), default="manuel")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     category: Mapped[Category | None] = relationship()
@@ -239,3 +248,48 @@ class TrainingSample(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     category: Mapped[Category] = relationship()
+
+
+class Setting(Base):
+    """Yöneticinin değiştirebildiği ayarlar (kâr payı, işlem maliyeti...)."""
+
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200))
+
+
+DEPOSIT_DECISIONS = {
+    "kabul": "Kabul edildi",
+    "guvenli_bolme": "Kabul edildi (güvenli bölme, ödemesiz)",
+    "red": "Reddedildi, geri verildi",
+}
+
+
+class MachineDeposit(Base):
+    """Akıllı toplama noktası SİMÜLASYONUNDA makineye atılan bir atık.
+
+    Sensör değerleri simülasyondur (kullanıcı girer veya senaryo üreticisi üretir); gerçek ölçüm değildir.
+    """
+
+    __tablename__ = "machine_deposits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    declared_category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    weight_g: Mapped[float] = mapped_column(Float)  # sanal terazi
+    camera_label: Mapped[str] = mapped_column(String(40))  # sanal kamera: kategori kodu veya "elektronik_degil"
+    camera_confidence: Mapped[float] = mapped_column(Float)
+    metal_detected: Mapped[bool] = mapped_column(Boolean)  # sanal metal sensörü
+    scenario: Mapped[str | None] = mapped_column(String(30))  # senaryo üreticisinin etiketi (varsa)
+    decision: Mapped[str] = mapped_column(String(20))  # kabul / guvenli_bolme / red
+    reasons: Mapped[str] = mapped_column(Text, default="")  # satır satır gerekçeler
+    value_low: Mapped[float | None] = mapped_column(Float)  # tahmini değerin alt sınırı (brüt)
+    net_value: Mapped[float | None] = mapped_column(Float)  # geri kazanım ve maliyet sonrası
+    payout: Mapped[float] = mapped_column(Float, default=0.0)  # kullanıcıya ödenen (sanal bakiye)
+    operator_profit: Mapped[float] = mapped_column(Float, default=0.0)
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("waste_records.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    declared_category: Mapped[Category] = relationship()
+    user: Mapped[User | None] = relationship()

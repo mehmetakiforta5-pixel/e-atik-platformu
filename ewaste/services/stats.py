@@ -24,6 +24,14 @@ def _effective_weight(r: WasteRecord) -> tuple[float | None, str | None]:
     return None, None
 
 
+def item_kind_label(r: WasteRecord) -> str:
+    if r.item_type == "materyal":
+        return "Materyal"
+    if r.category is not None:
+        return "Parça" if r.category.kind == "parca" else "Cihaz"
+    return "Cihaz"
+
+
 def records_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
     q = select(WasteRecord)
     if user_id is not None:
@@ -34,7 +42,9 @@ def records_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
         rows.append({
             "kayit_id": r.id,
             "ad": r.name,
-            "kategori": r.category.name_tr if r.category else "Belirlenmedi",
+            "tur": item_kind_label(r),
+            "kaynak": "Toplama noktası" if r.origin == "toplama_noktasi" else "Manuel",
+            "kategori": r.category.name_tr if r.category else ("Saf materyal" if r.item_type == "materyal" else "Belirlenmedi"),
             "kategori_yontemi": r.category_method,
             "marka": r.brand,
             "model": r.model,
@@ -45,8 +55,8 @@ def records_df(session: Session, user_id: int | None = None) -> pd.DataFrame:
             "kullanici": r.user.username if r.user else None,
             "kayit_tarihi": r.created_at,
         })
-    cols = ["kayit_id", "ad", "kategori", "kategori_yontemi", "marka", "model", "adet", "agirlik_kg",
-            "agirlik_kaynagi", "durum", "kullanici", "kayit_tarihi"]
+    cols = ["kayit_id", "ad", "tur", "kaynak", "kategori", "kategori_yontemi", "marka", "model", "adet",
+            "agirlik_kg", "agirlik_kaynagi", "durum", "kullanici", "kayit_tarihi"]
     return pd.DataFrame(rows, columns=cols)
 
 
@@ -169,3 +179,44 @@ def monthly_weight(session: Session, user_id: int | None = None) -> pd.DataFrame
     rdf["ay"] = pd.to_datetime(rdf["kayit_tarihi"]).dt.to_period("M").dt.to_timestamp()
     out = rdf.groupby("ay").agg(agirlik_kg=("agirlik_kg", "sum"), kayit_sayisi=("kayit_id", "count")).reset_index()
     return out.sort_values("ay").reset_index(drop=True)
+
+
+def alerts(session: Session, user_id: int | None = None) -> list[dict]:
+    """Ana ekrandaki 'Dikkat gerektirenler' listesi. Her uyarı gerçek veriden hesaplanır."""
+    from ewaste.models import Material
+    from ewaste.services.materials import latest_price
+
+    out: list[dict] = []
+    stale = []
+    for m in session.scalars(select(Material)):
+        p = latest_price(session, m)
+        if p is not None and p.is_stale:
+            stale.append((m.name_tr, p.price_date.year))
+    if stale:
+        years = sorted({y for _, y in stale})
+        out.append({"level": "orta", "title": f"{len(stale)} materyalin fiyatı eski",
+                    "text": f"En eski fiyat {years[0]} yılına ait. Yönetim › Fiyatlar bölümünden güncelleyin."})
+
+    q = select(WasteRecord)
+    if user_id is not None:
+        q = q.where(WasteRecord.user_id == user_id)
+    recs = list(session.scalars(q))
+    battery = [r for r in recs if r.category and r.category.code == "batarya_li_ion"
+               and r.status in ("kayit", "analiz_edildi", "toplama_bekliyor")]
+    if battery:
+        out.append({"level": "yuksek", "title": f"{len(battery)} batarya teslim bekliyor",
+                    "text": "Kısa devreye karşı uçları bantlanarak ayrı saklanmalı."})
+    no_weight = [r for r in recs if r.weight_kg is None and r.item_type != "materyal"]
+    if no_weight:
+        out.append({"level": "bilgi", "title": f"{len(no_weight)} kayıtta ağırlık bilinmiyor",
+                    "text": "Tartım, tahminin güvenilirliğini artırır."})
+    unconfirmed = [r for r in recs if r.category_method == "yapay_zeka"]
+    if unconfirmed:
+        out.append({"level": "bilgi", "title": f"{len(unconfirmed)} kategori onay bekliyor",
+                    "text": "Yapay zekânın önerdiği kategoriyi Kayıtlar sayfasından onaylayın."})
+    no_data = sorted({r.category.name_tr for r in recs if r.category and not r.category.profiles
+                      and r.item_type != "materyal"})
+    if no_data:
+        out.append({"level": "bilgi", "title": "Bileşim verisi olmayan kategoriler",
+                    "text": ", ".join(no_data) + " için tahmin yapılamıyor; ölçüm girebilirsiniz."})
+    return out

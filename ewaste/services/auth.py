@@ -90,3 +90,27 @@ def _active_admin_count(session: Session) -> int:
     return session.scalar(
         select(func.count()).select_from(User).where(User.role == "admin", User.is_active.is_(True))
     ) or 0
+
+
+THEMES = ("acik", "koyu")
+
+
+def set_theme(session: Session, user_id: int, theme: str) -> User:
+    if theme not in THEMES:
+        raise ServiceError("Tema 'acik' veya 'koyu' olmalıdır.")
+    user = session.get(User, user_id)
+    if user is None:
+        raise ServiceError("Kullanıcı bulunamadı.")
+    user.theme = theme
+    session.flush()
+    return user
+
+
+def change_password(session: Session, user_id: int, old: str, new: str) -> None:
+    user = session.get(User, user_id)
+    if user is None or not verify_password(old or "", user.password_hash):
+        raise ServiceError("Mevcut şifre hatalı.")
+    if len(new or "") < 8:
+        raise ServiceError("Yeni şifre en az 8 karakter olmalıdır.")
+    user.password_hash = hash_password(new)
+    session.flush()

@@ -23,6 +23,18 @@ def recommend(record: WasteRecord) -> list[Recommendation]:
     cat = record.category
     mats = {rm.material.code: rm for rm in record.materials}
 
+    if record.item_type == "materyal":
+        rm = record.materials[0] if record.materials else None
+        if rm and rm.material.is_hazardous:
+            recs.append(Recommendation("yuksek", "Tehlikeli materyal: lisanslı tesise gönderin",
+                                       f"{rm.material.name_tr} tehlikeli olarak işaretli; ayrı ve etiketli saklanmalıdır."))
+        if rm and rm.value_type != "olcum":
+            recs.append(Recommendation("orta", "Miktarı tartarak doğrulayın",
+                                       "Girilen miktar beyan olarak kaydedildi; tartım değeri kesinleştirir."))
+        if rm and rm.material.recovery_method:
+            recs.append(Recommendation("bilgi", "Geri kazanım yöntemi", rm.material.recovery_method))
+        return recs
+
     if cat is None:
         recs.append(Recommendation("yuksek", "Kategori belirleyin",
                                    "Kategori olmadan bileşim tahmini ve değer hesabı yapılamaz."))

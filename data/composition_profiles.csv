@@ -33,3 +33,5 @@ batarya_li_ion,manganese,75,50,100,derleme_literatur,S3,"Aralık %5-10 (tablo). 
 batarya_li_ion,copper,90,80,100,derleme_literatur,S3,"Bakır akım toplayıcı folyo %8-10."
 batarya_li_ion,aluminium,65,50,80,derleme_literatur,S3,"Alüminyum akım toplayıcı folyo %5-8 (kaplamadaki Al hariç)."
 batarya_li_ion,graphite,160,150,170,derleme_literatur,S3,Grafit %15-17
+kablo,copper,369.6,198.8,471.7,derleme_literatur,S8,"Bakır iletken: güç kablosu %19,9, ağ %43,8, yazıcı %47,2. Tipik = ortalama (varsayım)."
+kablo,plastic,630.4,528.3,801.2,derleme_literatur,S8,"Kalan kütle (PVC/TPE yalıtım ve kılıf) olarak hesaplandı; yaklaşık değer."
