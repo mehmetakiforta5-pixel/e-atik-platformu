@@ -1,17 +1,16 @@
 """Ana ekrandaki asistan (sohbet).
 
-İKİ KATMAN
-1. Yerleşik asistan (anahtarsız, her bilgisayarda çalışır): sık sorulan soruları tanır ve
-   cevabı DOĞRUDAN sistemin verisinden üretir. Uydurma yapamaz.
-2. Gemini (isteğe bağlı): EWASTE_GEMINI_API_KEY tanımlıysa, yerleşik asistanın tanımadığı
-   serbest sorular sistemin özet verisiyle birlikte Gemini'ye gönderilir.
+ÜÇ KATMAN
+1. Veri soruları ("en değerli materyal hangisi?"): cevap DOĞRUDAN veritabanından hesaplanır.
+2. Kural, mevzuat ve süreç soruları ("pil çöpe atılır mı?"): bilgi/ klasöründeki belgelerden KAYNAK
+   GÖSTEREREK cevaplanır (ewaste/ai/rag.py). Belgede yoksa "bulamadım" der.
+3. Gemini (isteğe bağlı): anahtar tanımlıysa VE kullanıcı ekranda açtıysa kullanılır.
 
 SINIR: Asistan KAYIT YAPMAZ. "500 g bakır ekle" gibi komutlar ikinci projenin
 (doğal dil ile materyal girişi) konusudur; asistan kullanıcıyı Ekle ekranına yönlendirir.
 """
 
 import json
-import os
 import re
 from dataclasses import dataclass
 
@@ -19,21 +18,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ewaste import config
+from ewaste.ai import guard, llm, rag
 from ewaste.models import MachineDeposit, Source, WasteRecord
 from ewaste.services import machine, stats
 from ewaste.services.materials import latest_price, normalize_text, resolve_material
 
-GEMINI_MODEL = os.getenv("EWASTE_GEMINI_MODEL", "gemini-2.5-flash")
-
-
-def gemini_key() -> str:
-    return os.getenv("EWASTE_GEMINI_API_KEY", "").strip()
+gemini_key = llm.gemini_key
 
 
 @dataclass
 class Answer:
     text: str
-    source: str  # "yerlesik" / "gemini" / "yardim"
+    source: str  # "yerlesik" / "belge" / "belge+gemini" / "gemini" / "yardim"
 
 
 HELP = (
@@ -44,6 +40,8 @@ HELP = (
     "- Bakır fiyatı ne? / Kobalt nerede kullanılır?\n"
     "- Bakiyem ne kadar? / Atığım neden reddedildi?\n"
     "- Dikkat etmem gereken bir şey var mı?\n"
+    "- Pili çöpe atabilir miyim? / Mağaza eski cihazımı almak zorunda mı?\n"
+    "- Ödeme nasıl hesaplanıyor? / İnceleme ne demek?\n"
     "- Veriler nereden geliyor?"
 )
 
@@ -196,7 +194,24 @@ def builtin_answer(session: Session, question: str, user_id: int | None, is_admi
     return None
 
 
+# Kişinin kendi verisini veya sistemdeki sayıları soran kalıplar: bunlar belgeye değil veritabanına gider
+_DATA_Q = re.compile(
+    r"\bbakiyem (ne|kac)|\bparam\b|kazandim|atig\w* (neden|niye|nicin)|(neden|niye) (reddedildi|red)\b|kac kayit|kayit sayisi"
+    r"|kac atik (var|kayit)|en degerli|en cok hangi|toplam (deger|agirlik)|\bfiyati?\b( ne| kac|\s*$)|fiyati ne|kac para eder"
+    r"|dikkat etmem|son kayit|veriler nereden|nerede kullanilir")
+
+
+def policy_answer(session: Session, question: str, use_llm: bool = False) -> Answer | None:
+    """Politika ajanı: kural, mevzuat ve süreç sorularını belgelerden kaynak göstererek cevaplar."""
+    q = normalize_text(question).strip(" ?.!")
+    if _DATA_Q.search(q) or (_has(q, "ekle", "kaydet", "girisi yap") and re.search(r"\d", q)):
+        return None
+    r = rag.answer(session, question, use_llm)
+    return Answer(r.text, "belge+gemini" if r.brain == "gemini" else "belge") if r.found else None
+
+
 def _context(session: Session, user_id: int | None, is_admin: bool) -> str:
+    """Gemini'ye giden sistem özeti. Kullanıcı adı, bakiye ve ziyaretçi adları BİLEREK eklenmez."""
     scope = None if is_admin else user_id
     totals = stats.material_totals(session, scope).head(10)
     ctx = {
@@ -204,38 +219,39 @@ def _context(session: Session, user_id: int | None, is_admin: bool) -> str:
         "ozet": stats.summary(session, scope),
         "materyal_toplamlari": totals.astype(object).where(totals.notna(), None).to_dict(orient="records"),
         "uyarilar": stats.alerts(session, scope),
-        "bakiye": machine.balance(session, user_id) if user_id else None,
     }
     return json.dumps(ctx, ensure_ascii=False, default=str)
 
 
 def gemini_answer(session: Session, question: str, user_id: int | None, is_admin: bool) -> Answer:
-    import httpx
-
-    prompt = (
-        "Sen bir e-atık geri kazanım platformunun Türkçe asistanısın. Kısa ve net cevap ver.\n"
-        "Kurallar: Sayısal bilgileri YALNIZCA aşağıdaki sistem verisinden al; veride yoksa 'bu bilgi sistemde yok' de. "
+    system = (
+        "Sen bir e-atık geri kazanım platformunun Türkçe asistanısın. Kısa ve net cevap ver. "
+        "Sayısal bilgileri YALNIZCA verilen sistem verisinden al; veride yoksa 'bu bilgi sistemde yok' de. "
         "Tahminleri kesin bilgi gibi sunma. Kayıt yapamazsın; kayıt isteklerinde kullanıcıyı 'Ekle' ekranına yönlendir. "
-        "Genel e-atık ve geri dönüşüm bilgisi verebilirsin ama emin olmadığın şeyi söyleme.\n\n"
-        f"SİSTEM VERİSİ (JSON):\n{_context(session, user_id, is_admin)}\n\nKULLANICI SORUSU: {question}"
+        "Verinin çoğu simülasyondur; bunu gizleme."
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    data = _context(session, user_id, is_admin)
     try:
-        r = httpx.post(url, params={"key": gemini_key()}, timeout=25,
-                       json={"contents": [{"parts": [{"text": prompt}]}]})
-        r.raise_for_status()
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-        return Answer(text, "gemini")
-    except Exception as exc:  # ağ hatası, geçersiz anahtar, kota vb.
-        return Answer(f"Gemini'ye ulaşılamadı ({type(exc).__name__}). Yerleşik asistanın cevaplayabildikleri:\n\n" + HELP,
-                      "yardim")
+        text = llm.ask(f"SİSTEM VERİSİ (JSON):\n{data}\n\nKULLANICI SORUSU: {question}", system)
+    except llm.LLMError as exc:
+        return Answer(f"Gemini'ye ulaşılamadı ({exc}). Yerleşik asistanın cevaplayabildikleri:\n\n" + HELP, "yardim")
+    if guard.unsupported_numbers(text, guard.numbers_of(json.loads(data)), question):
+        text += "\n\n_Uyarı: Bu cevapta sistem verisinde bulunmayan bir sayı var; doğrulamadan kullanmayın._"
+    return Answer(text, "gemini")
 
 
-def answer(session: Session, question: str, user_id: int | None = None, is_admin: bool = False) -> Answer:
+def answer(session: Session, question: str, user_id: int | None = None, is_admin: bool = False,
+           use_llm: bool = False) -> Answer:
+    """Sıra: kural/mevzuat sorusu -> belgeler (RAG); veri sorusu -> yerleşik cevap; diğerleri -> Gemini (açıksa).
+
+    use_llm yalnızca kullanıcı ekranda Gemini'yi açtıysa doğru gönderilir; aksi hâlde dışarı veri çıkmaz.
+    """
+    policy = policy_answer(session, question, use_llm)
+    if policy is not None:
+        return policy
     built = builtin_answer(session, question, user_id, is_admin)
     if built is not None:
         return built
-    if gemini_key():
+    if use_llm and gemini_key():
         return gemini_answer(session, question, user_id, is_admin)
-    return Answer("Bu soruyu anlayamadım. " + HELP + "\n\n(Serbest sorular için yönetici bir Gemini API anahtarı "
-                  "tanımlayabilir; README'de anlatılıyor.)", "yardim")
+    return Answer("Bu sorunun cevabını sistem verisinde de belgelerimde de bulamadım. " + HELP, "yardim")

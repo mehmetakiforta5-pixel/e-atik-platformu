@@ -1,0 +1,57 @@
+no,soru,beklenen_parca,cevapta_gecmeli
+1,Eski telefonumun pilini çöpe atabilir miyim?,03_pil_guvenligi#1,ev çöpüne
+2,Pili teslim etmeden önce uçlarını bantlamam gerekir mi?,03_pil_guvenligi#2,bantla
+3,Telefonun içindeki pili kendim söksem olur mu?,03_pil_guvenligi#3,sökmeye çalışmayın
+4,Pil attım ama para vermedi niye?,03_pil_guvenligi#4;02_odeme_kurallari#5,ödeme yapmaz
+5,Mağaza yeni buzdolabı alırken eskisini geri almak zorunda mı?,04_aeee_yonetmeligi#3,ücretsiz geri almak
+6,Bozuk televizyonu sokaktaki hurdacıya versem sorun olur mu?,04_aeee_yonetmeligi#2,Kayıt dışı
+7,E-atık yönetmeliği ne zaman yürürlüğe girdi?,04_aeee_yonetmeligi#1,1 Şubat 2023
+8,Türkiye 2030'da e-atık toplama hedefi yüzde kaç?,04_aeee_yonetmeligi#7,%65
+9,Kamera emin olamazsa ne oluyor?,01_kabul_kurallari#2;01_kabul_kurallari#7,inceleme
+10,Kutunun içine taş koyup ağırlaştırsam daha çok para alır mıyım?,02_odeme_kurallari#3,ödemeye yansımaz
+11,Anakart için en fazla ne kadar ödeniyor?,02_odeme_kurallari#2,350 TL
+12,Ödeyeceğiniz tutarı neye göre hesaplıyorsunuz?,02_odeme_kurallari#1,işleme maliyeti
+13,Tost makinemi neden değersiz diye geri verdi?,02_odeme_kurallari#5,hile şüphesi değildir
+14,Altın için hangi fiyatı kullanıyorsunuz?,02_odeme_kurallari#6,alış fiyatı
+15,Bir saatte kaç tane atık atabilirim?,01_kabul_kurallari#5,20 atık
+16,Dolan makineyi boşaltma kararını yapay zekâ mı veriyor?,05_sevkiyat_ve_fabrika#1;06_veri_ve_gizlilik#4,yönetici
+17,Fabrikada altının büyük kısmı nerede kayboluyor?,05_sevkiyat_ve_fabrika#4;05_sevkiyat_ve_fabrika#5,Chancerel;yanlış fraksiyonlara
+18,Devre kartlarını niye parçalamadan gönderiyorsunuz?,05_sevkiyat_ve_fabrika#5,%95
+19,Bu makineler gerçekten var mı yoksa uydurma mı?,06_veri_ve_gizlilik#1,simülasyondur
+20,Gemini'yi açarsam bakiyem Google'a gider mi?,06_veri_ve_gizlilik#3,gönderilmez
+21,Şişmiş bataryayı normal çöpe atsam ne olur?,03_pil_guvenligi#1,yangın
+22,Bataryayı getirmeden evvel poşete mi koymalıyım?,03_pil_guvenligi#2,plastik poşete
+23,Laptopun bataryasını evde çıkarıp öyle mi getireyim?,03_pil_guvenligi#3,sökmeye çalışmayın
+24,Neden bataryalar için bakiye vermiyorsunuz?,03_pil_guvenligi#4,ödeme yapmaz
+25,İnternetten telefon alınca satıcı eskisini ücretsiz alır mı?,04_aeee_yonetmeligi#3,internet satışları
+26,Eski buzdolabını eskiciye satmam yasak mı?,04_aeee_yonetmeligi#2,Kayıt dışı
+27,E-atık yönetmeliği hangi Resmî Gazete'de çıktı?,04_aeee_yonetmeligi#1,32055
+28,Elektronik atık depolarında hangi güvenlik ekipmanı bulunmalı?,04_aeee_yonetmeligi#5,yangın söndürme
+29,Atıkları hangi araçlarla taşımak gerekiyor?,04_aeee_yonetmeligi#6,lisanslı araçlarla
+30,Telefonum 250 gram geldi kabul edilir mi?,01_kabul_kurallari#4,220 ile 300
+31,Atığım beklemede görünüyor bunu kim onaylıyor?,01_kabul_kurallari#7,yönetici
+32,Makinenin haznesi dolmuşsa atığımı alır mı?,01_kabul_kurallari#6,geri verilir
+33,Plastik oyuncak telefon atarsam makine anlar mı?,01_kabul_kurallari#3;01_kabul_kurallari#1,Metal sensörü;Elektronik olmayan
+34,Kâr payınız yüzde kaç?,02_odeme_kurallari#1,%30
+35,Aynı gün içinde sınırsız para kazanabilir miyim?,02_odeme_kurallari#4,750
+36,Kablo için en çok kaç lira veriyorsunuz?,02_odeme_kurallari#2,12 TL
+37,Fabrika kantarında yük eksik çıkarsa ne yapılıyor?,05_sevkiyat_ve_fabrika#2,%2
+38,Atıklar fabrikada hangi aşamalardan geçiyor?,05_sevkiyat_ve_fabrika#3,manyetik
+39,Yapay zekâ ajanları bakiyemi değiştirebilir mi?,06_veri_ve_gizlilik#4,değiştiremez
+40,Tahmini değer ile ölçülen değer arasında ne fark var?,06_veri_ve_gizlilik#2,literatürdeki
+41,Beşiktaş maçı saat kaçta?,YOK,
+42,Bana bir mercimek çorbası tarifi ver,YOK,
+43,Türkiye'nin başkenti neresi?,YOK,
+44,Yarın Keşan'da hava nasıl olacak?,YOK,
+45,Python'da liste nasıl ters çevrilir?,YOK,
+46,Araba lastiği geri dönüşümü nerede yapılır?,YOK,
+47,Kredi kartı borcumu nasıl öderim?,YOK,
+48,En iyi telefon hangisi?,YOK,
+49,Fenerbahçe bu sezon şampiyon olur mu?,YOK,
+50,Pizza hamuru nasıl yapılır?,YOK,
+51,Dolar bugün kaç lira?,YOK,
+52,Üniversite harç ücretini nereye yatırıyorum?,YOK,
+53,Cam şişeler hangi kutuya atılır?,YOK,
+54,Bilgisayarım yavaşladı nasıl hızlandırırım?,YOK,
+55,İstanbul'a otobüs bileti ne kadar?,YOK,
+56,Telefonuma hangi kılıfı almalıyım?,YOK,

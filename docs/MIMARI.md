@@ -17,18 +17,25 @@ flowchart TB
         S4["transactions<br/>materyal hareketleri"]
         S5["stats + export<br/>panel ve rapor"]
         S6["recommendations<br/>karar destek"]
+        M["machine<br/>kabul ve ödeme KARARI"]
+        F["factory<br/>sevkiyat, fire, kütle dengesi"]
         AI["ai/classifier<br/>ai/forecast"]
+        AG["ai/agents + ai/rag<br/>okur ve ÖNERİR"]
         U["units<br/>birim dönüşümü"]
     end
 
     DB[("Veritabanı<br/>SQLite → PostgreSQL")]
     CSV["data/*.csv<br/>kaynaklı başlangıç verisi"]
+    KB["bilgi/*.md<br/>RAG belge havuzu"]
 
     UI --> Cekirdek
     API --> Cekirdek
     NLP -. "HTTP ile" .-> API
     Cekirdek --> DB
     CSV -- "seed.py" --> DB
+    KB --> AG
+    AG -- "salt okunur araçlar" --> M
+    AG -- "öneri (onay bekliyor)" --> F
 ```
 
 **Neden bu yapı?**
@@ -49,7 +56,40 @@ flowchart TB
 | Grafik | Plotly | Etkileşimli grafikler |
 | Rapor | openpyxl, fpdf2 | Ücretsiz, Excel ve PDF |
 
-Bilinçli olarak **kullanılmayanlar:** PyTorch ve TensorFlow (görüntü verisi yok; metin sınıflandırma için gereksiz ağırlık), ücretli LLM API'leri (bütçe ve tekrarlanabilirlik), React (ikinci bir dil ve derleme zinciri gerektirir).
+Bilinçli olarak **kullanılmayanlar:** PyTorch ve TensorFlow (görüntü verisi yok; metin sınıflandırma için gereksiz ağırlık), vektör veritabanı (33 parçalık belge havuzu için TF-IDF yeterli ve tekrarlanabilir), React (ikinci bir dil ve derleme zinciri gerektirir).
+
+## Ajanlar ve RAG
+
+| Ajan | Girdi (salt okunur araçlar) | Çıktı | Kararı veren |
+|---|---|---|---|
+| Tanıma (`classifier.py`) | Atık adı | Tür önerisi ve olasılık | Kullanıcı |
+| Doğrulama (`explain_deposit`) | İşlem, kurallar, belgeler | Karar açıklaması, operatöre öneri | Operatör |
+| Planlama (`plan_shipments`) | Doluluk, 14 günlük dolma hızı | Öncelikli sevkiyat önerisi | Yönetici |
+| Fabrika (`explain_shipment`) | Kütle dengesi raporu | Fire ve geri kazanım özeti | Yönetici |
+| Politika (`rag.answer`) | `bilgi/` belgeleri | Kaynaklı cevap | (karar yok) |
+
+**Sınır:** Ajanların araç listesinde ödeme, kabul, inceleme veya sevkiyat onayı fonksiyonu yoktur; Gemini de yalnızca bu listeden seçebilir. Bu, `tests/test_v06_ajanlar.py` içinde denetlenir.
+
+**İki beyin:** Varsayılan beyin denetlenebilir kurallardır ve anahtarsız çalışır. Kullanıcı Gemini'yi açarsa model araçları kendisi seçip çağırır. Metni `guard.py` denetler: sistemde karşılığı olmayan sayı, olmayan bölme veya kaynaksız cevap varsa metin atılır, kural cevabı kullanılır.
+
+**RAG akışı:** belge → `##` başlığına göre parça → `{{ayar}}` yerlerine güncel ayar değeri → kelime ve harf TF-IDF + kelime kapsama puanı → eşik → kaynaklı cevap ya da "bulamadım".
+
+## Atığın yolu
+
+```mermaid
+flowchart LR
+    A[Atık] --> B{Kamera, metal, ağırlık, sıklık}
+    B -- hile şüphesi --> R[Red]
+    B -- pil --> P[Güvenli bölme, ödemesiz]
+    B -- emin değil --> I[İnceleme] --> O{Operatör}
+    O -- reddet --> R
+    O -- onayla --> K
+    B -- uygun --> K[Kabul + ödeme]
+    K --> S[Planlama ajanı sevkiyat önerir] --> Y{Yönetici}
+    P --> S
+    Y -- onayla --> T{Fabrika tartımı ±%2} -- uygun --> F[İşleme adımları] --> G[Fire ve geri kazanım raporu]
+    T -- fark var --> Y
+```
 
 ## Veritabanı şeması
 
@@ -74,6 +114,7 @@ erDiagram
         float weight_kg
         bool weight_is_measured
         string status
+        bool is_simulated
     }
     RECORD_MATERIALS {
         string value_type "tahmin / olcum"
@@ -89,11 +130,33 @@ erDiagram
         float max_g_per_kg
         string data_type
     }
+    SHIPMENTS ||--o{ MACHINE_DEPOSITS : "taşır"
+    SHIPMENTS ||--o{ SHIPMENT_OUTPUTS : "geri kazanım"
+    MACHINE_DEPOSITS |o--o| WASTE_RECORDS : "kabul edilince"
+    MACHINE_DEPOSITS {
+        string decision "kabul / guvenli_bolme / inceleme / red"
+        string review_code
+        float payout
+        float proposed_payout
+        bool is_simulated
+    }
+    SHIPMENTS {
+        string status "onerildi / yolda / tartim_farki / isleniyor / tamamlandi / reddedildi"
+        string reason
+        float sent_kg
+        float received_kg
+        string decided_by_name
+    }
+    AGENT_RUNS {
+        string agent
+        string brain "kural / gemini"
+        text steps "araç günlüğü"
+    }
     MATERIAL_TRANSACTIONS {
         float quantity_g
         float original_quantity
         string original_unit
-        string channel "web / api / nlp"
+        string channel "web / api / nlp / makine"
         string raw_text
     }
 ```
@@ -106,5 +169,7 @@ erDiagram
 | İnsan geri bildirimiyle öğrenme | Onaylanan kayıtlar eğitim verisine eklenir | Onay sayısı arttıkça doğruluk eğrisi |
 | Aylık atık miktarı eğilimi | Doğrusal regresyon (en az 3 ay veri) | R², geriye dönük test (son ayları saklayıp tahmin etme) |
 | Bileşim tahmini | Kaynaklı profil × ağırlık (istatistiksel, ML değil) | Laboratuvar/ölçüm verisiyle karşılaştırma (MAPE, aralık kapsama oranı) |
+| Kural ve mevzuat soruları | RAG: TF-IDF getirme + kaynaklı alıntı (isteğe bağlı Gemini) | İlk 1 / ilk 3 isabet, cevapta beklenen bilgi, konu dışını reddetme |
+| Karar ve rapor açıklaması | Ajan + sayı denetimi | Sistemde karşılığı olmayan sayı adedi, kararın değişmemesi |
 
-Sonraki sürümler için öneriler: ağırlık eksikken marka/modelden ağırlık tahmini (regresyon) ve yerel LLM (Ollama) ile rapor açıklaması üretme. İkincisi isteğe bağlı olmalı ve hesaplamaya karışmamalıdır.
+Sonraki sürüm için öneri: gerçek fotoğraflarla görüntüden tür tanıma ve bağımsız kullanıcı sorularıyla RAG ölçümü.

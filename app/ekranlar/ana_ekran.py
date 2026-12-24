@@ -5,15 +5,18 @@ import streamlit as st
 
 from ewaste.db import get_session
 from ewaste.ai import classifier
-from ewaste.services import ServiceError, assistant, autosim, machine, machine_stats, records, stats
+from ewaste.ai import llm
+from ewaste.services import ServiceError, assistant, autosim, factory, machine, machine_stats, records, stats
 from ewaste.units import format_grams
-from ui import CUR, THEMES, current_theme, go, is_admin, money, num, scope_user_id
+from ui import CUR, THEMES, current_theme, gemini_on, go, is_admin, money, num, scope_user_id
 
 # (sayfa anahtarı, ikon, başlık, açıklama, yalnız yönetici?)
 TILES = [
     ("ekle", "add_circle", "Ekle", "Cihaz, parça veya doğrudan materyal", False),
     ("toplama", "map", "Akıllı Toplama Noktaları", "Keşan haritası, makineleri canlı izle", False),
     ("mistat", "query_stats", "Toplama noktası istatistikleri", "Kâr, hile, çevre, tahmin, yoğunluk", False),
+    ("fabrika", "factory", "Sevkiyat ve fabrika", "Yolda, işleniyor, geri kazanım raporu", False),
+    ("onay", "fact_check", "Onay merkezi", "Ajan önerileri, senin kararın", True),
     ("kayitlar", "list_alt", "Kayıtlar", "Analiz, değer ve öneriler", False),
     ("analiz", "monitoring", "Analiz paneli", "Grafikler, eğilim, veri kalitesi", False),
     ("hesaplayici", "calculate", "Değer hesaplayıcı", "Miktar × güncel fiyat", False),
@@ -48,8 +51,9 @@ def _live_feed() -> None:
     with get_session() as s:
         t = autosim.tick(s)
         items = machine_stats.feed(s, 7)
-    icon = {"ok": ":material/check_circle:", "pil": ":material/battery_alert:", "red": ":material/block:"}
-    color = {"ok": "green", "pil": "orange", "red": "red"}
+    icon = {"ok": ":material/check_circle:", "pil": ":material/battery_alert:", "red": ":material/block:",
+            "inceleme": ":material/hourglass_top:"}
+    color = {"ok": "green", "pil": "orange", "red": "red", "inceleme": "blue"}
     with st.container(border=True):
         c1, c2 = st.columns([3, 1], vertical_alignment="center")
         c1.markdown(f'<span class="live-dot"></span> **Toplama noktalarından canlı** · bugün {t.today_done} işlem'
@@ -88,6 +92,8 @@ def render() -> None:
         alerts = stats.alerts(s, scope)
         bal = machine.balance(s, uid)
         mstats = machine.stats(s, None)
+        n_rev = len(machine.pending_reviews(s)) if is_admin() else 0
+        n_ship = len(factory.list_shipments(s, ("onerildi", "tartim_farki"))) if is_admin() else 0
         bins = [b for m in autosim.machines() for b in autosim.bin_levels(s, m["code"]) if b["alert"]]
 
     # ---------- üst bant
@@ -121,12 +127,15 @@ def render() -> None:
                             go("ekle", ekle_ad=name, ekle_tur=_guess_kind(name))
                 continue
             key, icon, title, desc, _admin = tile
+            if key == "onay" and n_rev + n_ship:
+                desc = f":orange[{n_rev} atık, {n_ship} sevkiyat bekliyor]"
             if col.button(f"**{title}**  \n{desc}", key=f"tile_{key}", icon=f":material/{icon}:", width="stretch"):
                 go(key)
 
     # ---------- göstergeler
     k = st.columns(4)
-    k[0].metric("Kayıtlı atık", summ["kayit_sayisi"], help=f"Toplam adet: {summ['toplam_adet']}", border=True)
+    k[0].metric("Kayıtlı atık", summ["kayit_sayisi"], border=True,
+                help=f"Toplam adet: {summ['toplam_adet']}. Bunun {summ['simule_kayit_sayisi']} tanesi simüle kayıttır.")
     k[1].metric("Toplam ağırlık", f"{num(summ['toplam_agirlik_kg'])} kg",
                 help=f"Tartılmış: {num(summ['tartilmis_agirlik_kg'])} kg", border=True)
     k[2].metric("Brüt materyal değeri", f"{num(summ['brut_deger'], 0)} {CUR}",
@@ -161,7 +170,7 @@ def render() -> None:
             st.markdown("**Dikkat gerektirenler**")
             icon = {"yuksek": ":material/error:", "orta": ":material/warning:", "bilgi": ":material/info:"}
             items = [{"level": "orta", "title": f"{b['machine']} {b['label'].lower()} %{min(b['ratio'], 1) * 100:.0f} dolu",
-                      "text": "Boşaltma gerekli (Akıllı Toplama Noktası › makine › Boşalt)."} for b in bins] + alerts
+                      "text": "Sevkiyat önerisi Onay merkezinde bekliyor."} for b in bins] + alerts
             if not items:
                 st.caption("Şu an dikkat gerektiren bir durum yok.")
             for al in items[:4]:
@@ -171,9 +180,12 @@ def render() -> None:
     # ---------- asistan
     with st.container(border=True):
         st.markdown("**:material/smart_toy: Asistan**")
-        mode = "Gemini bağlı" if assistant.gemini_key() else "yerleşik mod"
-        st.caption(f"Sistemdeki verilerle ilgili soru sor ({mode}). Örn. *En değerli materyal hangisi?*  "
-                   f"*Bakır fiyatı ne?*  *Atığım neden reddedildi?*")
+        st.caption("Sistem verisini sorabilir ya da kuralları ve mevzuatı kaynağıyla öğrenebilirsin. Örn. *En değerli materyal "
+                   "hangisi?*  *Pili çöpe atabilir miyim?*  *Mağaza eski cihazımı almak zorunda mı?*")
+        if llm.available():
+            st.toggle("Gemini kullan", key="gemini_acik", help=llm.SENT_DATA_NOTICE)
+            if gemini_on():
+                st.caption(f":orange[:material/cloud_upload: {llm.SENT_DATA_NOTICE}]")
         chat = st.session_state.setdefault("chat", [])
         for msg in chat[-6:]:
             with st.chat_message(msg["role"]):
@@ -181,7 +193,7 @@ def render() -> None:
         question = st.chat_input("Bir soru yaz…")
         if question:
             with get_session() as s:
-                ans = assistant.answer(s, question, uid, is_admin())
+                ans = assistant.answer(s, question, uid, is_admin(), use_llm=gemini_on())
             chat.append({"role": "user", "text": question})
             chat.append({"role": "assistant", "text": ans.text})
             st.rerun()
@@ -189,5 +201,8 @@ def render() -> None:
             st.session_state.chat = []
             st.rerun()
 
+    if summ["simule_kayit_sayisi"]:
+        st.caption(f"Bu ekrandaki {summ['kayit_sayisi']} kaydın {summ['simule_kayit_sayisi']} tanesi simüledir (makine simülasyonu veya "
+                   "örnek veri). Analiz paneli ve raporlarda ayrı tutabilirsin.")
     st.caption(f"Tahmini toplam içerik: {format_grams(float(totals['toplam_g'].sum())) if not totals.empty else '—'}. "
                "Tahmin ve ölçüm değerleri tüm ekranlarda ayrı gösterilir.")

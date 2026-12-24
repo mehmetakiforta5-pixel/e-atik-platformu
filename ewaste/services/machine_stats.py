@@ -15,7 +15,7 @@ from ewaste.models import Material, MachineDeposit, RecordMaterial
 from ewaste.services import machine as msvc
 
 WEEKDAYS_TR = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
-DECISION_TR = {"kabul": "Kabul", "guvenli_bolme": "Güvenli bölme", "red": "Red"}
+DECISION_TR = {"kabul": "Kabul", "guvenli_bolme": "Güvenli bölme", "red": "Red", "inceleme": "İnceleme"}
 
 
 def _f(x: float) -> str:
@@ -77,13 +77,15 @@ def daily_series(session: Session, days: int = 30, today: date | None = None, ma
     idx = pd.date_range(start, today, freq="D").date
     out = pd.DataFrame({"gun": idx})
     if df.empty:
-        for c in ("islem", "kabul", "red", "odeme", "kar", "kg"):
+        for c in ("islem", "kabul", "red", "inceleme", "odeme", "kar", "kg"):
             out[c] = 0.0
         return out
-    df = df.assign(_kabul=(df["karar"] != "red").astype(int), _red=(df["karar"] == "red").astype(int))
-    df["_kg"] = df["agirlik_g"].where(df["karar"] != "red", 0.0) / 1000
+    ok = df["karar"].isin(["kabul", "guvenli_bolme"])
+    df = df.assign(_kabul=ok.astype(int), _red=(df["karar"] == "red").astype(int),
+                   _inceleme=(df["karar"] == "inceleme").astype(int))
+    df["_kg"] = df["agirlik_g"].where(ok, 0.0) / 1000
     g = df.groupby("gun")
-    agg = pd.DataFrame({"islem": g.size(), "kabul": g["_kabul"].sum(), "red": g["_red"].sum(),
+    agg = pd.DataFrame({"islem": g.size(), "kabul": g["_kabul"].sum(), "red": g["_red"].sum(), "inceleme": g["_inceleme"].sum(),
                         "odeme": g["odeme"].sum(), "kar": g["kar"].sum(), "kg": g["_kg"].sum()})
     return out.merge(agg, left_on="gun", right_index=True, how="left").fillna(0)
 
@@ -215,6 +217,8 @@ def feed(session: Session, limit: int = 8, machine: str | None = None) -> list[d
             text, kind = f"{short} {wtxt} {item} bıraktı, {_f(d.payout)} {config.CURRENCY} aldı", "ok"
         elif d.decision == "guvenli_bolme":
             text, kind = f"{short} {item} bıraktı, güvenli bölmeye alındı (ödemesiz)", "pil"
+        elif d.decision == "inceleme":
+            text, kind = f"{short} {wtxt} {item} bıraktı, operatör incelemesine alındı (henüz ödeme yok)", "inceleme"
         else:
             reason = msvc.REJECT_LABELS.get(d.reject_code, "reddedildi").lower()
             text, kind = f"{short} {item} beyan etti, reddedildi: {reason}", "red"

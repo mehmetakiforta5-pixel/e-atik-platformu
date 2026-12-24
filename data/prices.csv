@@ -1,20 +1,24 @@
 material_code,price_per_kg,currency,price_date,source_code,note
-gold,34070,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması. Kullanmadan önce güncelleyin."
-palladium,23214,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-platinum,37607,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-silver,514,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-copper,5.2,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-aluminium,1.5,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-plastic,1.2,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-iron,0.12,EUR,2014-08-31,S4,"ESKİ FİYAT: Kaynakta 'çelik/demir' olarak tek fiyat."
-steel,0.12,EUR,2014-08-31,S4,"ESKİ FİYAT: Kaynakta 'çelik/demir' olarak tek fiyat."
-tin,17,EUR,2014-08-31,S4,"ESKİ FİYAT: Mart-Ağustos 2014 ortalaması."
-gold,6175370,TL,2026-12-01,P1,"Gram altın ~6.175 TL (kuyumcu satış). Yaklaşık."
+gold,34070,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması. Kullanmadan önce güncelleyin.
+palladium,23214,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+platinum,37607,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+silver,514,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+copper,5.2,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+aluminium,1.5,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+plastic,1.2,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+iron,0.12,EUR,2014-08-31,S4,ESKİ FİYAT: Kaynakta 'çelik/demir' olarak tek fiyat.
+steel,0.12,EUR,2014-08-31,S4,ESKİ FİYAT: Kaynakta 'çelik/demir' olarak tek fiyat.
+tin,17,EUR,2014-08-31,S4,ESKİ FİYAT: Mart-Ağustos 2014 ortalaması.
+gold,6175370,TL,2026-12-01,P1,Gram altın ~6.175 TL (kuyumcu satış). Yaklaşık.
 silver,78890,TL,2026-11-14,P2,"Gram gümüş ~78,9 TL."
-palladium,2119100,TL,2026-12-01,P3,"Gram paladyum ~2.119 TL. Yaklaşık."
-platinum,2767520,TL,2026-12-01,P3,"Gram platin ~2.768 TL. Yaklaşık."
-copper,586.75,TL,2026-09-02,P4,"Soyma bakır hurda alış fiyatı."
-aluminium,140.75,TL,2026-09-02,P4,"Tel alüminyum hurda alış fiyatı."
-iron,15.75,TL,2026-09-02,P4,"DKP hurda demir."
-steel,15.75,TL,2026-09-02,P4,"DKP hurda demir fiyatı çelik için de kullanıldı."
-plastic,10,TL,2026-12-01,VARSAYIM,"Karışık e-atık plastiği için proje varsayımı."
+palladium,2119100,TL,2026-12-01,P3,Gram paladyum ~2.119 TL. Yaklaşık.
+platinum,2767520,TL,2026-12-01,P3,Gram platin ~2.768 TL. Yaklaşık.
+copper,586.75,TL,2026-09-02,P4,Soyma bakır hurda alış fiyatı.
+aluminium,140.75,TL,2026-09-02,P4,Tel alüminyum hurda alış fiyatı.
+iron,15.75,TL,2026-09-02,P4,DKP hurda demir.
+steel,15.75,TL,2026-09-02,P4,DKP hurda demir fiyatı çelik için de kullanıldı.
+plastic,10,TL,2026-12-01,VARSAYIM,Karışık e-atık plastiği için proje varsayımı.
+gold,6126000,TL,2026-12-24,P5,Has altın ALIŞ fiyatı (kuyumcu satış fiyatı yerine).
+silver,67080,TL,2026-12-24,P5,Has gümüş ALIŞ fiyatı.
+palladium,1540970,TL,2026-12-24,P6,Banka ALIŞ fiyatı.
+platinum,2288470,TL,2026-12-24,P6,Banka ALIŞ fiyatı.

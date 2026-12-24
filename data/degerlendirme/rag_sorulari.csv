@@ -1,0 +1,29 @@
+no,soru,beklenen_parca,cevapta_gecmeli
+1,Kullanılmış pilleri evdeki çöp kutusuna atmak zararlı mı?,03_pil_guvenligi#1,yangın
+2,Pillerin uçlarını neyle kapatmalıyım?,03_pil_guvenligi#2,bant
+3,Tabletimin pili içinde kalsın mı yoksa çıkarayım mı?,03_pil_guvenligi#3,piliyle birlikte
+4,Pil getirene niçin para verilmiyor?,03_pil_guvenligi#4,ödeme yapmaz
+5,Teknoloji mağazası bozuk telefonumu almayı reddedebilir mi?,04_aeee_yonetmeligi#3,ücretsiz geri almak
+6,Elektronik eşyamı kime teslim etmem gerekiyor?,04_aeee_yonetmeligi#2,belediyenin
+7,Bu yönetmelik kaç yılında yayımlandı?,04_aeee_yonetmeligi#1,2022
+8,Geri dönüşüm tesisinin lisansı olmak zorunda mı?,04_aeee_yonetmeligi#4,lisansı olan
+9,2025 yılı için belirlenen toplama hedefi nedir?,04_aeee_yonetmeligi#7,%40
+10,Dizüstü bilgisayarın ağırlığı neden kontrol ediliyor?,01_kabul_kurallari#4,aralığın dışındaysa
+11,Kamera yanlış ürün görürse ne yapar?,01_kabul_kurallari#2,reddedilir
+12,Arka arkaya iki atık atarsam ne olur?,01_kabul_kurallari#5,dakika dolmadan
+13,Operatör reddederse atığım ne olur?,01_kabul_kurallari#7,iade edilir
+14,Ütü getirdim niye değersiz bulundu?,02_odeme_kurallari#5,işleme maliyetini
+15,Gümüşün fiyatını nereden alıyorsunuz?,02_odeme_kurallari#6,alış fiyatı
+16,Telefonun içine demir koyarsam ödeme artar mı?,02_odeme_kurallari#3,ödemeye yansımaz
+17,Sevkiyatı kim onaylıyor?,05_sevkiyat_ve_fabrika#1,yönetici
+18,Fire ne demek?,05_sevkiyat_ve_fabrika#4,geri kazanılamayan
+19,Mıknatıs fabrikada ne işe yarıyor?,05_sevkiyat_ve_fabrika#3,manyetik ayırma
+20,Raporlardaki veriler simülasyon mu?,06_veri_ve_gizlilik#1,simülasyondur
+21,Galatasaray kaç kupa kazandı?,YOK,
+22,Kek kaç derecede pişer?,YOK,
+23,Euro yükselir mi?,YOK,
+24,Vize sınavı ne zaman?,YOK,
+25,Eski kıyafetleri nereye verebilirim?,YOK,
+26,Wifi şifremi unuttum ne yapmalıyım?,YOK,
+27,Edirne'de gezilecek yerler nereler?,YOK,
+28,Hangi laptop oyun için daha iyi?,YOK,

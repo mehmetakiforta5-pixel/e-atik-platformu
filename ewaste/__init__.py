@@ -5,4 +5,4 @@ Tüm iş kuralları burada durur; arayüz ve API yalnızca bu fonksiyonları ça
 Böylece ileride eklenecek doğal dil (NLP) sistemi de aynı fonksiyonları kullanabilir.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.6.0"

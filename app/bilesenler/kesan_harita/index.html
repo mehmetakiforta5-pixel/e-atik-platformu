@@ -94,7 +94,7 @@
     var last = "";
     if (m.last) {
       var res = m.last.decision === "kabul" ? m.last.payout.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL aldı"
-              : (m.last.decision === "guvenli_bolme" ? "güvenli bölme" : "reddedildi");
+              : (m.last.decision === "guvenli_bolme" ? "güvenli bölme" : (m.last.decision === "inceleme" ? "incelemede" : "reddedildi"));
       last = "<br>Son: " + m.last.who + ", " + m.last.item.toLowerCase() + " · " + res;
     }
     return "<b>" + m.code + " · " + m.name + "</b><br>" + m.place + "<br>Bugün <b>" + m.today + "</b> işlem · bölme %" +

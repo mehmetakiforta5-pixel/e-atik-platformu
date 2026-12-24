@@ -11,7 +11,7 @@ from ewaste.services import (
     stats,
 )
 from ewaste.units import format_grams
-from ui import money, num, page_header, scope_user_id
+from ui import data_scope_picker, num, page_header, scope_user_id
 
 
 
@@ -19,14 +19,18 @@ def render() -> None:
     page_header("Analiz paneli", icon="monitoring")
     uid = scope_user_id()
     st.caption("Tüm sistem verileri" if uid is None else "Yalnızca sizin kayıtlarınız")
+    data = data_scope_picker("analiz_kapsam")
     with get_session() as s:
-        summ = stats.summary(s, uid)
-        totals = stats.material_totals(s, uid)
-        rdf = stats.records_df(s, uid)
-        monthly = stats.monthly_weight(s, uid)
+        summ = stats.summary(s, uid, data)
+        totals = stats.material_totals(s, uid, data)
+        rdf = stats.records_df(s, uid, data)
+        monthly = stats.monthly_weight(s, uid, data)
+    if summ["simule_kayit_sayisi"]:
+        st.warning(f"Aşağıdaki sayılar simüle veri içerir: {summ['kayit_sayisi']} kaydın {summ['simule_kayit_sayisi']} tanesi gerçek "
+                   "atık değildir.", icon=":material/science:")
 
     if summ["kayit_sayisi"] == 0:
-        st.info("Henüz kayıt yok. Ana ekrandaki **Ekle** kutucuğundan ilk e-atığını ekleyebilirsin.")
+        st.info("Bu kapsamda henüz kayıt yok. Ana ekrandaki **Ekle** kutucuğundan ilk e-atığını ekleyebilirsin.")
         return
 
     c = st.columns(5)
@@ -34,7 +38,7 @@ def render() -> None:
     c[1].metric("Toplam ağırlık", f"{num(summ['toplam_agirlik_kg'])} kg",
                 help=f"Tartılmış: {num(summ['tartilmis_agirlik_kg'])} kg. Ağırlığı bilinmeyen kayıt: "
                      f"{summ['agirligi_bilinmeyen_kayit']}")
-    c[2].metric("Brüt materyal değeri", money(summ["brut_deger"]),
+    c[2].metric("Brüt materyal değeri", f"{num(summ['brut_deger'], 0)} TL",
                 help="Teorik içerik × en güncel fiyat. Kâr değildir; maliyetler düşülmemiştir.")
     c[3].metric("Kritik hammadde", format_grams(summ["kritik_hammadde_g"]))
     c[4].metric("Tehlikeli madde", format_grams(summ["tehlikeli_madde_g"]),

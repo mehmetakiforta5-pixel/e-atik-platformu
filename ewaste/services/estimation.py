@@ -3,7 +3,7 @@
 YÖNTEM (açık ve denetlenebilir):
     tahmini_miktar_g = cihaz_ağırlığı_kg × bileşim_g_per_kg   (kaynaklı profil)
     aralık           = ağırlık × min_g_per_kg ... ağırlık × max_g_per_kg (kaynak aralık veriyorsa)
-    geri_kazanılabilir = tahmini_miktar × geri_kazanım_oranı (oran tanımlıysa)
+    geri_kazanılabilir = tahmini_miktar × rotanın geri kazanım oranı (data/recovery_rates.csv)
 
 Ölçüm varsa ölçüm kullanılır, tahmin yapılmaz.
 Güven skoru SEZGİSEL (heuristic) bir skordur; deneysel test planında kalibre edilmelidir.
@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ewaste.models import CompositionProfile, RecordMaterial, WasteRecord
-from ewaste.services import ServiceError
+from ewaste.services import ServiceError, recovery
 
 # Veri türüne göre taban güven (kaynağın niteliği)
 DATA_TYPE_BASE = {
@@ -155,9 +155,13 @@ def estimate_record(session: Session, record_id: int, save: bool = True) -> Esti
         if cur is None or DATA_TYPE_BASE.get(p.data_type, 0.5) > DATA_TYPE_BASE.get(cur.data_type, 0.5):
             best_profile[p.material_id] = p
 
+    def known(material) -> float | None:
+        r = recovery.known_rate(material, record.category.code)
+        return r.total if r else None
+
     # 1) Ölçümler (her zaman öncelikli)
     for rm in measured.values():
-        rate = rm.material.recovery_rate
+        rate = known(rm.material)
         result.items.append(
             MaterialEstimate(
                 material_code=rm.material.code,
@@ -189,7 +193,7 @@ def estimate_record(session: Session, record_id: int, save: bool = True) -> Esti
             if not has_range:
                 score *= NO_RANGE_FACTOR
             score = round(min(score, 0.99), 3)
-            rate = p.material.recovery_rate
+            rate = known(p.material)
             recoverable = qty * rate if rate is not None else None
             note_parts = [p.note or ""]
             if not has_range:
@@ -245,7 +249,7 @@ def estimate_record(session: Session, record_id: int, save: bool = True) -> Esti
             if rm.value_type == "tahmin":
                 record.materials.remove(rm)  # delete-orphan sayesinde veritabanından da silinir
             else:  # ölçüm: geri kazanım oranı değişmiş olabilir, güncelle
-                rate = rm.material.recovery_rate
+                rate = known(rm.material)
                 rm.recoverable_g = rm.quantity_g * rate if rate is not None else None
         session.flush()
         for row in new_rows:

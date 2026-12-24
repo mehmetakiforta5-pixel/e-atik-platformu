@@ -24,7 +24,7 @@ CURRENCY = os.getenv("EWASTE_CURRENCY", "TL")
 # Bir fiyat bu kadar günden eskiyse arayüz uyarı gösterir.
 PRICE_MAX_AGE_DAYS = int(os.getenv("EWASTE_PRICE_MAX_AGE_DAYS", "120"))
 
-# API anahtarı: boş bırakılırsa API yazma işlemleri anahtarsız çalışır (yalnızca yerel geliştirme için).
+# API anahtarı: boş bırakılırsa API'nin yazma uç noktaları KAPALIDIR (403). Okuma uç noktaları açıktır.
 API_KEY = os.getenv("EWASTE_API_KEY", "")
 
 CLASSIFIER_PATH = MODELS_DIR / "category_classifier.joblib"

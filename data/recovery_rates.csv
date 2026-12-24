@@ -1,0 +1,34 @@
+route,material_code,pre_rate,end_rate,pre_source,end_source,note
+cihaz,gold,0.256,0.95,R1,B1,Parçalama + izabe
+cihaz,palladium,0.256,0.95,R1,B1,Parçalama + izabe
+cihaz,silver,0.115,0.95,R1,B1,Parçalama + izabe
+cihaz,copper,0.6,0.95,R1,B1,Parçalama + izabe
+cihaz,platinum,0.256,0.95,VARSAYIM,B1,Paladyum için ölçülen ön işleme oranı vekil alındı
+cihaz,iron,0.956,0.98,R2,VARSAYIM,Manyetik ayırma + çelik üretimi
+cihaz,aluminium,0.75,0.95,R2,VARSAYIM,Girdap akımı + ergitme
+cihaz,plastic,0.5,1.0,VARSAYIM,VARSAYIM,Karışık plastiğin yarısı geri dönüştürülebilir varsayıldı
+cihaz,cobalt,1.0,0.96,VARSAYIM,B1,Pil sökülüp ayrı işlenir
+cihaz,lithium,1.0,0.5,VARSAYIM,R3,AB hedefi
+kart,gold,1.0,0.95,B1,B1,Kart parçalanmadan doğrudan izabeye gider
+kart,silver,1.0,0.95,B1,B1,Kart parçalanmadan doğrudan izabeye gider
+kart,palladium,1.0,0.95,B1,B1,Kart parçalanmadan doğrudan izabeye gider
+kart,copper,1.0,0.95,B1,B1,Kart parçalanmadan doğrudan izabeye gider
+kart,platinum,1.0,0.95,VARSAYIM,VARSAYIM,Paladyum vekil alındı
+kart,nickel,1.0,0.8,VARSAYIM,VARSAYIM,İzabe yan ürünü
+kart,tin,1.0,0.75,VARSAYIM,VARSAYIM,İzabe yan ürünü
+kart,lead,1.0,0.75,VARSAYIM,VARSAYIM,İzabe yan ürünü
+kart,zinc,1.0,0.5,VARSAYIM,VARSAYIM,İzabe yan ürünü
+kart,iron,1.0,0.0,VARSAYIM,VARSAYIM,İzabede cürufa geçer veya yakıt olarak kullanılır
+kart,aluminium,1.0,0.0,VARSAYIM,VARSAYIM,İzabede cürufa geçer veya yakıt olarak kullanılır
+kart,plastic,1.0,0.0,VARSAYIM,VARSAYIM,İzabede cürufa geçer veya yakıt olarak kullanılır
+kart,chromium,1.0,0.0,VARSAYIM,VARSAYIM,İzabede cürufa geçer veya yakıt olarak kullanılır
+kart,cobalt,1.0,0.0,VARSAYIM,VARSAYIM,İzabede cürufa geçer veya yakıt olarak kullanılır
+kablo,copper,0.6,0.95,R1,B1,Kablo için ayrı kaynak yok; karışık e-atık ön işleme oranı ihtiyatlı vekil
+kablo,plastic,0.5,1.0,VARSAYIM,VARSAYIM,
+pil,cobalt,1.0,0.96,VARSAYIM,B1,Pil ayrı toplandığı için ön işleme kaybı 0 varsayıldı
+pil,nickel,1.0,0.9,VARSAYIM,R3,AB 2027 asgari hedefi
+pil,copper,1.0,0.9,VARSAYIM,R3,AB 2027 asgari hedefi
+pil,lithium,1.0,0.5,VARSAYIM,R3,AB 2027 asgari hedefi
+pil,aluminium,1.0,0.0,VARSAYIM,VARSAYIM,Pirometalurjide cürufa geçer
+pil,manganese,1.0,0.0,VARSAYIM,VARSAYIM,Pirometalurjide cürufa geçer
+pil,graphite,1.0,0.0,VARSAYIM,VARSAYIM,Yanar

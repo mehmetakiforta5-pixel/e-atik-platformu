@@ -140,5 +140,21 @@ def money(x) -> str:
     return "—" if x is None or (isinstance(x, float) and pd.isna(x)) else f"{num(x)} {CUR}"
 
 
+def gemini_on() -> bool:
+    """Gemini yalnızca anahtar tanımlıysa VE kullanıcı bu oturumda açtıysa kullanılır."""
+    from ewaste.ai import llm
+
+    return llm.available() and bool(st.session_state.get("gemini_acik"))
+
+
+def data_scope_picker(key: str, default: str = "hepsi") -> str:
+    """Simüle veriyi dahil etme / çıkarma seçimi (Analiz ve Raporlar)."""
+    from ewaste.services.stats import SCOPES
+
+    keys = list(SCOPES)
+    return st.radio("Veri kapsamı", keys, index=keys.index(default), format_func=SCOPES.get, horizontal=True, key=key,
+                    help="Simüle: toplama makinesi simülasyonunun ürettiği kayıtlar ve örnek veri. Gerçek atık değildir.")
+
+
 def show_error(e: Exception) -> None:
     st.error(str(e), icon=":material/error:")

@@ -49,7 +49,7 @@ def test_uses_lower_bound_of_composition(session, user):
     (SensorReading("cep_telefonu", 150, "kablo", 0.9, True), "uyuşmuyor"),
     (SensorReading("cep_telefonu", 150, "cep_telefonu", 0.9, False), "Metal algılanmadı"),
     (SensorReading("cep_telefonu", 2000, "cep_telefonu", 0.9, True), "aralığın dışında"),
-    (SensorReading("cep_telefonu", 350, "cep_telefonu", 0.9, True), "çok fazla"),
+    (SensorReading("cep_telefonu", 350, "cep_telefonu", 0.9, True), "aralığın dışında"),
 ])
 def test_suspicious_deposits_are_rejected(session, user, reading, reason_part):
     r = machine.evaluate(session, reading, user.id)
@@ -58,9 +58,11 @@ def test_suspicious_deposits_are_rejected(session, user, reading, reason_part):
     assert r.payout == 0
 
 
-def test_low_camera_confidence_does_not_reject(session, user):
+def test_low_camera_confidence_goes_to_review_without_payment(session, user):
+    """v0.6: kamera emin değilse beyana güvenip ödeme yapılmaz; operatör incelemesine alınır."""
     r = machine.evaluate(session, SensorReading("cep_telefonu", 150, "kablo", 0.3, True), user.id)
-    assert r.decision == "kabul"
+    assert r.decision == "inceleme" and r.review_codes == ["kamera_belirsiz"]
+    assert r.payout == 0 and r.proposed_payout > 0
 
 
 def test_battery_goes_to_safe_bin_without_payment(session, user):
@@ -101,7 +103,7 @@ def test_rate_limit(session, user):
 
 
 def test_profit_setting_changes_payout(session, user):
-    reading = SensorReading("bilgisayar_anakarti", 800, "bilgisayar_anakarti", 0.9, True)
+    reading = SensorReading("dizustu_bilgisayar", 2000, "dizustu_bilgisayar", 0.9, True)
     cfg.set_value(session, "kar_payi", 0.1)
     high = machine.evaluate(session, reading, user.id).payout
     cfg.set_value(session, "kar_payi", 0.5)
@@ -231,7 +233,7 @@ def test_visitor_scenarios(session, user):
         v = machine.visit(session, user.id, sc, rng=rng)
         assert v.citizen.split()[0] in machine.FIRST_NAMES and v.truth
         if sc in ("tas", "yanlis_beyan"):
-            assert v.result.decision in ("red", "kabul")  # sensör hatası nedeniyle bazen kaçabilir
+            assert v.result.decision in ("red", "inceleme")  # kamera emin değilse otomatik ödeme yok
         if sc == "cok_sik":
             assert v.result.decision == "red" and "kısa sürede" in v.result.reasons[0]
     # ziyaretçi ödemeleri giriş yapan kullanıcının bakiyesine yazılmaz

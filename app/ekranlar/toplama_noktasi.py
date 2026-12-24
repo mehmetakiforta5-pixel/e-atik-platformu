@@ -38,7 +38,7 @@ def _apply_scenario(scenario: str) -> None:
 def _reset_sensors(ranges: dict) -> None:
     """Tür değişince sensörleri o türe uygun, 'normal' değerlere getirir."""
     code = st.session_state.tn_tur
-    lo, hi, typ = ranges[code]
+    lo, hi, typ, _rev = ranges[code]
     st.session_state.tn_agirlik = round((typ or (lo + (hi - lo) * 0.25)) * 1000, 1)
     st.session_state.tn_kamera = code
     st.session_state.tn_guven = 0.9
@@ -138,7 +138,7 @@ def _machine_view(code: str) -> None:
     with get_session() as s:
         cats = [c for c in records.list_categories(s) if c.min_weight_kg is not None]
         names = {c.code: c.name_tr for c in cats}
-        ranges = {c.code: (c.min_weight_kg, c.max_weight_kg, c.typical_weight_kg) for c in cats}
+        ranges = {c.code: (c.min_weight_kg, c.max_weight_kg, c.typical_weight_kg, c.review_weight_kg) for c in cats}
         kar = cfg.get(s, "kar_payi")
     with st.container(border=True):
         _controls()
@@ -202,13 +202,16 @@ def _journey_colors() -> dict:
 def _dep_story(sc: dict, kar: float) -> None:
     st.markdown(f"**:material/person: {sc['who']}** makineye bir **{sc['declared'].lower()}** bıraktığını beyan etti.")
     st.caption(f"İşlem #{sc['id']} · {sc['time']}")
-    box = {"kabul": st.success, "guvenli_bolme": st.warning, "red": st.error}[sc["decision_raw"]]
-    icon = {"kabul": ":material/check_circle:", "guvenli_bolme": ":material/shield:", "red": ":material/block:"}
+    box = {"kabul": st.success, "guvenli_bolme": st.warning, "red": st.error, "inceleme": st.info}[sc["decision_raw"]]
+    icon = {"kabul": ":material/check_circle:", "guvenli_bolme": ":material/shield:", "red": ":material/block:",
+            "inceleme": ":material/hourglass_top:"}
     box(f"**{DEPOSIT_DECISIONS[sc['decision_raw']]}**  \n" + sc["reasons"].replace("\n", "  \n"),
         icon=icon[sc["decision_raw"]])
     line = f"**Terazi:** {sc['weight_text']} · **Kamera:** {sc['cam']} · **Metal:** {'var' if sc['metal'] else 'yok'}"
     if sc["decision_raw"] == "kabul":
-        line += f"  \n**Ödenen:** {money(sc['payout'])} (net değerin %{(1 - kar) * 100:.0f}'i; kalanı işletmede)"
+        line += f"  \n**Ödenen:** {money(sc['payout'])} (en çok net değerin %{(1 - kar) * 100:.0f}'i; kalanı işletmede)"
+    elif sc["decision_raw"] == "inceleme":
+        line += f"  \n**Onaylanırsa ödenecek:** {money(sc['proposed'])} · karar Onay merkezinde yöneticinin"
     st.markdown(line)
     if sc["decision_raw"] == "kabul" and sc["top_materials"]:
         st.caption("İçindeki değerli materyaller (tahmini): " + ", ".join(sc["top_materials"][:4]))
@@ -225,11 +228,11 @@ def _bins(levels: list[dict], code: str) -> None:
                 st.warning("Bölme %80'in üzerinde dolu: boşaltma gerekli.", icon=":material/warning:")
             last = b["last_emptied"].strftime("%d.%m.%Y %H:%M") if b["last_emptied"] else "henüz boşaltılmadı"
             st.caption(f"Son boşaltma: {last}")
-            if is_admin() and st.button("Boşalt", key=f"bosalt_{code}_{b['key']}", icon=":material/delete_sweep:"):
+            if is_admin() and st.button("Fabrikaya gönder", key=f"bosalt_{code}_{b['key']}", icon=":material/local_shipping:"):
                 with get_session() as s:
-                    r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id, machine_code=code)
-                st.toast(f"{b['label']} boşaltıldı: {r['items']} atık, {num(r['kg'], 1)} kg. "
-                         f"{r['materials']} materyal hareketlere giriş olarak işlendi.")
+                    r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id, machine_code=code, process=False)
+                st.toast(f"{r['items']} atık ({num(r['kg'], 1)} kg) fabrikaya yola çıktı: sevkiyat #{r['shipment_id']}."
+                         if r["shipment_id"] else "Bölme zaten boş.")
                 st.rerun()
 
 
@@ -271,9 +274,10 @@ def _manual_form(uid: int, names: dict, ranges: dict, code: str) -> None:
     st.session_state.setdefault("tn_metal", True)
     st.selectbox("Beyan edilen tür", list(names), format_func=names.get, key="tn_tur",
                  on_change=_reset_sensors, args=(ranges,))
-    lo, hi, typ = ranges[st.session_state.tn_tur]
+    lo, hi, typ, rev = ranges[st.session_state.tn_tur]
     st.caption(f"Makinenin kabul aralığı: {num(lo * 1000, 0)}–{num(hi * 1000, 0)} g"
-               + (f", tipik {num(typ * 1000, 0)} g" if typ else "") + " (işletme kuralı)")
+               + (f", tipik {num(typ * 1000, 0)} g" if typ else "") + (f". {num(rev * 1000, 0)} g üstü operatör incelemesine gider"
+                                                                        if rev else "") + ".")
     st.markdown("**Hazır senaryo** (sensörleri otomatik doldurur)")
     sc = st.columns(5)
     for i, (key, label) in enumerate(SHORT_LABELS.items()):
@@ -305,8 +309,9 @@ def _manual_form(uid: int, names: dict, ranges: dict, code: str) -> None:
 
 def _show_result(res: machine.DepositResult, kar: float) -> None:
     label = DEPOSIT_DECISIONS[res.decision]
-    box = {"kabul": st.success, "guvenli_bolme": st.warning, "red": st.error}[res.decision]
-    icon = {"kabul": ":material/check_circle:", "guvenli_bolme": ":material/shield:", "red": ":material/block:"}
+    box = {"kabul": st.success, "guvenli_bolme": st.warning, "red": st.error, "inceleme": st.info}[res.decision]
+    icon = {"kabul": ":material/check_circle:", "guvenli_bolme": ":material/shield:", "red": ":material/block:",
+            "inceleme": ":material/hourglass_top:"}
     box(f"**{label}**  \n" + "  \n".join(res.reasons), icon=icon[res.decision])
     for c in res.checks:
         mark = ":material/check:" if c.ok else ":material/close:"
@@ -318,12 +323,12 @@ def _show_result(res: machine.DepositResult, kar: float) -> None:
     if res.decision == "kabul":
         st.markdown("**Ödeme hesabı**")
         st.dataframe(pd.DataFrame([
-            {"Adım": "Materyal değeri (bileşimin alt sınırıyla)", f"Tutar ({CUR})": res.value_low},
+            {"Adım": f"Materyal değeri ({num(res.payable_weight_g, 0)} g sayıldı, bileşimin alt sınırıyla)", f"Tutar ({CUR})": res.value_low},
             {"Adım": "× geri kazanım oranı", f"Tutar ({CUR})": res.recoverable_value},
             {"Adım": "− işleme ve taşıma maliyeti", f"Tutar ({CUR})": -res.processing_cost},
             {"Adım": "= Net değer", f"Tutar ({CUR})": res.net_value},
-            {"Adım": f"Sana ödenen (%{(1 - kar) * 100:.0f})", f"Tutar ({CUR})": res.payout},
-            {"Adım": f"İşletmede kalan (%{kar * 100:.0f})", f"Tutar ({CUR})": res.operator_profit},
+            {"Adım": "Sana ödenen" + (" (üst sınır uygulandı)" if res.capped else f" (%{(1 - kar) * 100:.0f})"), f"Tutar ({CUR})": res.payout},
+            {"Adım": "İşletmede kalan", f"Tutar ({CUR})": res.operator_profit},
         ]), hide_index=True, width="stretch",
             column_config={f"Tutar ({CUR})": st.column_config.NumberColumn(format="%.3f")})
         with st.expander("Materyal ayrıntısı"):
@@ -369,11 +374,16 @@ def _bulk_test() -> None:
         if st.button("Testi çalıştır", icon=":material/science:"):
             with get_session() as s:
                 r = machine.bulk_test(s, n=n, seed=int(seed))
-            k = st.columns(2)
-            k[0].metric("Hile yakalama oranı", f"%{r['hile_yakalama_orani'] * 100:.1f}")
-            k[1].metric("Dürüst kullanıcıya haksız şüphe", f"%{r['durusta_haksiz_suphe_orani'] * 100:.1f}")
+            k = st.columns(4)
+            k[0].metric("Hile durduruldu", f"%{r['hile_durdurma_orani'] * 100:.1f}",
+                        help=f"Makinenin kendi reddettiği: %{r['hile_yakalama_orani'] * 100:.1f}; kalanı operatör incelemesine düştü.")
+            k[1].metric("Hileye ödeme yapıldı", f"%{r['hileye_odeme_orani'] * 100:.1f}",
+                        help=f"Hile sayesinde fazladan ödenen toplam: {money(r['fazla_odeme_tl'])}")
+            k[2].metric("Dürüst kişiye haksız red", f"%{r['durusta_haksiz_suphe_orani'] * 100:.1f}")
+            k[3].metric("Dürüst kişi inceleme bekledi", f"%{r['durust_inceleme_orani'] * 100:.1f}")
             st.dataframe(pd.DataFrame(r["senaryolar"]).rename(columns={
-                "senaryo": "Senaryo", "adet": "Adet", "kabul": "Kabul", "red_suphe": "Red (şüphe)",
+                "senaryo": "Senaryo", "adet": "Adet", "kabul": "Kabul", "inceleme": "İnceleme",
+                "fazla_odeme_tl": f"Fazla ödeme ({CUR})", "red_suphe": "Red (şüphe)",
                 "red_deger": "Red (değersiz/veri yok)"}), hide_index=True, width="stretch")
-            st.caption("Not: Kablo ve devre kartlarının ağırlığı çok değişken olduğundan, yalnızca teraziyle "
-                       "ağırlık hilesini yakalamak zordur. Bu, simülasyonun ortaya koyduğu bir bulgudur.")
+            st.caption("Az miktarda eklenen ağırlık (tipik değerin 1,5 katına kadar) yakalanmayabilir; bu yüzden ödeme en fazla tipik "
+                       "ağırlığın 1,25 katı üzerinden yapılır ve hilenin kazancı küçük kalır.")

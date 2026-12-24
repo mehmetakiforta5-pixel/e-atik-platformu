@@ -1,14 +1,14 @@
-code,name_tr,description,typical_weight_kg,weight_source,contains_battery_risk,kind,min_weight_kg,max_weight_kg
-cep_telefonu,Cep telefonu,Akıllı veya tuşlu telefon (bütün cihaz).,0.12,S4,1,cihaz,0.05,0.4
-telefon_devre_karti,Telefon devre kartı,Telefondan sökülmüş ana devre kartı (PCB).,,,0,parca,0.003,0.06
-bilgisayar_anakarti,Bilgisayar anakartı,Masaüstü/dizüstü bilgisayar anakartı (PC kartı).,,,0,parca,0.2,2.0
-elektronik_devre_karti,Elektronik devre kartı (genel),Türü bilinmeyen diğer devre kartları.,,,0,parca,0.01,3.0
-dizustu_bilgisayar,Dizüstü bilgisayar,Bütün dizüstü bilgisayar.,3.5,S4,1,cihaz,0.8,5.0
-masaustu_bilgisayar,Masaüstü bilgisayar,Kasa ve içindeki bileşenler.,,,0,cihaz,3.0,20.0
-tablet,Tablet,Bütün tablet cihazı.,0.5,S4,1,cihaz,0.2,1.0
-sabit_disk,Sabit disk (HDD),Manyetik sabit disk.,0.58,S4,0,parca,0.05,1.0
-batarya_li_ion,Lityum-iyon batarya,"Telefon, dizüstü vb. Li-iyon pil/batarya.",,,1,parca,0.01,1.5
-sarj_cihazi,Şarj cihazı / adaptör,Telefon ve bilgisayar şarj adaptörleri.,,,0,parca,0.02,0.8
-kablo,Elektronik kablo,"Güç, veri ve şarj kabloları.",,,0,parca,0.01,5.0
-kucuk_ev_aleti,Küçük ev aleti,"Saç kurutma makinesi, ütü, tost makinesi, elektrikli süpürge vb.",,,0,cihaz,0.2,8.0
-diger,Diğer elektronik bileşen,Yukarıdaki kategorilere uymayan parçalar.,,,0,cihaz,0.005,10.0
+code,name_tr,description,typical_weight_kg,weight_source,contains_battery_risk,kind,min_weight_kg,review_weight_kg,max_weight_kg,max_payout_tl
+cep_telefonu,Cep telefonu,Akıllı veya tuşlu telefon (bütün cihaz).,0.12,S4,1,cihaz,0.05,0.22,0.3,70
+telefon_devre_karti,Telefon devre kartı,Telefondan sökülmüş ana devre kartı (PCB).,0.03,S1,0,parca,0.003,0.045,0.06,170
+bilgisayar_anakarti,Bilgisayar anakartı,Masaüstü/dizüstü bilgisayar anakartı (PC kartı).,0.31,B1,0,parca,0.15,0.55,1.2,350
+elektronik_devre_karti,Elektronik devre kartı (genel),Türü bilinmeyen diğer devre kartları.,0.15,VARSAYIM,0,parca,0.01,0.3,0.45,60
+dizustu_bilgisayar,Dizüstü bilgisayar,Bütün dizüstü bilgisayar.,2.13,U1,1,cihaz,0.8,3.2,4.5,150
+masaustu_bilgisayar,Masaüstü bilgisayar,Kasa ve içindeki bileşenler.,8.77,U1,0,cihaz,3.0,13.0,18.0,350
+tablet,Tablet,Bütün tablet cihazı.,0.5,S4,1,cihaz,0.2,0.8,1.0,60
+sabit_disk,Sabit disk (HDD),Manyetik sabit disk.,0.58,S4,0,parca,0.05,0.78,0.95,60
+batarya_li_ion,Lityum-iyon batarya,"Telefon, dizüstü vb. Li-iyon pil/batarya.",,,1,parca,0.01,,1.5,0
+sarj_cihazi,Şarj cihazı / adaptör,Telefon ve bilgisayar şarj adaptörleri.,0.097,C1,0,parca,0.02,0.17,0.45,10
+kablo,Elektronik kablo,"Güç, veri ve şarj kabloları.",0.15,VARSAYIM,0,parca,0.01,0.3,0.6,12
+kucuk_ev_aleti,Küçük ev aleti,"Saç kurutma makinesi, ütü, tost makinesi, elektrikli süpürge vb.",0.99,U1,0,cihaz,0.2,1.8,6.0,40
+diger,Diğer elektronik bileşen,Yukarıdaki kategorilere uymayan parçalar.,0.4,U1,0,cihaz,0.005,0.7,2.0,15

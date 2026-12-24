@@ -30,9 +30,9 @@ E-atıkların materyal içeriği ve ekonomik değeri, tek tek ürün düzeyinde 
 
 | Alan | Ölçüt | Nasıl? |
 |---|---|---|
-| Sınıflandırma | Doğruluk, makro F1, karışıklık matrisi | `scripts/evaluate_classifier.py` + gerçek kullanıcı kayıtlarından **ayrı** test seti |
+| Sınıflandırma | Doğruluk, makro F1, karışıklık matrisi | `scripts/evaluate_classifier.py`, `scripts/evaluate_testset.py` + gerçek kullanıcı kayıtlarından **ayrı** test seti |
 | Bileşim tahmini | MAPE, aralık kapsama oranı | Literatürde ölçüm verisi olan **farklı** çalışmalarla veya laboratuvar ölçümüyle karşılaştırma |
-| Hesaplama tutarlılığı | Birim testleri (%100 geçme) | `pytest` (şu an 64 test) |
+| Hesaplama tutarlılığı | Birim testleri (%100 geçme) | `pytest` (güncel sayı komutun çıktısındadır) |
 | Veri kalitesi | Analiz edilen kayıt, tartılmış ağırlık, onaylı kategori ve ölçüm satırı oranları | Panelde otomatik |
 | Kullanılabilirlik | SUS (System Usability Scale) puanı | 10–20 kullanıcıyla anket |
 
@@ -67,5 +67,5 @@ E-atıkların materyal içeriği ve ekonomik değeri, tek tek ürün düzeyinde 
 | Bileşim verisinin az ve eski olması | Tahmin doğruluğu düşük kalır | Kaynak türü ve tarihi gösterilir; yeni kaynak ekleme 2. haftada başlar |
 | Ölçüm verisi bulunamaması | H3–H4 test edilemez | Literatürdeki bağımsız ölçüm çalışmaları kullanılır; sınırlılık olarak raporlanır |
 | Başlangıç eğitim verisinin ekip tarafından yazılmış olması | Doğruluk olduğundan yüksek görünür | Gerçek kullanıcı verisinden ayrı test seti |
-| Fiyatların eskimesi | Değerler yanıltıcı olur | Tarih saklanır, 90 gün uyarısı verilir, brüt ≠ kâr vurgulanır |
+| Fiyatların eskimesi | Değerler yanıltıcı olur | Tarih saklanır, 120 gün uyarısı verilir, brüt ≠ kâr vurgulanır |
 | "Yapay zekâ yeterince güçlü değil" eleştirisi | Jüri değerlendirmesi | Ölçülebilir ML (H1–H2) + belirsizlik yönetimi katkısı öne çıkarılır |

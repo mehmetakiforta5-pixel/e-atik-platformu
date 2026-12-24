@@ -104,6 +104,8 @@ class Category(Base):
     # Toplama noktasının kabul edeceği ağırlık aralığı (İŞLETME KURALI, bilimsel veri değil)
     min_weight_kg: Mapped[float | None] = mapped_column(Float)
     max_weight_kg: Mapped[float | None] = mapped_column(Float)
+    review_weight_kg: Mapped[float | None] = mapped_column(Float)  # bunun üstü operatör incelemesine gider
+    max_payout_tl: Mapped[float | None] = mapped_column(Float)  # tek teslimde ödenebilecek en yüksek tutar
 
     weight_source: Mapped[Source | None] = relationship()
     profiles: Mapped[list["CompositionProfile"]] = relationship(back_populates="category")
@@ -174,6 +176,8 @@ class WasteRecord(Base):
     item_type: Mapped[str] = mapped_column(String(10), default="cihaz")
     # Nereden geldi? "manuel" (form) veya "toplama_noktasi" (makine simülasyonu)
     origin: Mapped[str] = mapped_column(String(20), default="manuel")
+    # Kayıt simülasyondan / örnek veriden mi geldi? Analiz ve raporlarda ayrı tutulabilir.
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     category: Mapped[Category | None] = relationship()
@@ -227,6 +231,8 @@ class MaterialTransaction(Base):
     record_id: Mapped[int | None] = mapped_column(ForeignKey("waste_records.id", ondelete="SET NULL"))
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     note: Mapped[str | None] = mapped_column(Text)
+    # Kayıt simülasyondan / örnek veriden mi geldi? Analiz ve raporlarda ayrı tutulabilir.
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     material: Mapped[Material] = relationship()
@@ -263,6 +269,7 @@ DEPOSIT_DECISIONS = {
     "kabul": "Kabul edildi",
     "guvenli_bolme": "Kabul edildi (güvenli bölme, ödemesiz)",
     "red": "Reddedildi, geri verildi",
+    "inceleme": "İncelemede, operatör onayı bekliyor (henüz ödeme yok)",
 }
 
 
@@ -283,7 +290,7 @@ class MachineDeposit(Base):
     camera_confidence: Mapped[float] = mapped_column(Float)
     metal_detected: Mapped[bool] = mapped_column(Boolean)  # sanal metal sensörü
     scenario: Mapped[str | None] = mapped_column(String(30))  # senaryo üreticisinin etiketi (varsa)
-    decision: Mapped[str] = mapped_column(String(20))  # kabul / guvenli_bolme / red
+    decision: Mapped[str] = mapped_column(String(20))  # kabul / guvenli_bolme / red / inceleme
     reasons: Mapped[str] = mapped_column(Text, default="")  # satır satır gerekçeler
     value_low: Mapped[float | None] = mapped_column(Float)  # tahmini değerin alt sınırı (brüt)
     net_value: Mapped[float | None] = mapped_column(Float)  # geri kazanım ve maliyet sonrası
@@ -292,7 +299,89 @@ class MachineDeposit(Base):
     reject_code: Mapped[str | None] = mapped_column(String(20))  # ret nedeni kodu (kabul ise boş)
     machine_code: Mapped[str | None] = mapped_column(String(10))  # hangi makine (data/machines.csv)
     record_id: Mapped[int | None] = mapped_column(ForeignKey("waste_records.id", ondelete="SET NULL"))
+    # İnceleme: karar operatöre kaldıysa önerilen tutarlar burada bekler; onaylanınca payout'a geçer
+    review_code: Mapped[str | None] = mapped_column(String(60))
+    proposed_payout: Mapped[float | None] = mapped_column(Float)
+    proposed_profit: Mapped[float | None] = mapped_column(Float)
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    review_note: Mapped[str | None] = mapped_column(Text)
+    shipment_id: Mapped[int | None] = mapped_column(ForeignKey("shipments.id", ondelete="SET NULL"))
+    # Makine gerçek olmadığı için bütün makine işlemleri simülasyondur; alan ileride gerçek makine için ayrılmıştır
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     declared_category: Mapped[Category] = relationship()
-    user: Mapped[User | None] = relationship()
+    user: Mapped[User | None] = relationship(foreign_keys=[user_id])
+    reviewed_by: Mapped[User | None] = relationship(foreign_keys=[reviewed_by_id])
+
+
+SHIPMENT_STATUSES = {
+    "onerildi": "Önerildi, yönetici onayı bekliyor",
+    "reddedildi": "Yönetici reddetti",
+    "yolda": "Onaylandı, fabrikaya gidiyor",
+    "tartim_farki": "Fabrikada tartım farkı var, yönetici onayı bekliyor",
+    "isleniyor": "Fabrikada işleniyor",
+    "tamamlandi": "İşlendi, rapor hazır",
+}
+
+
+class Shipment(Base):
+    """Bir makine bölmesinden fabrikaya giden sevkiyat (SİMÜLASYON). Yönetici onayı olmadan yola çıkmaz."""
+
+    __tablename__ = "shipments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    machine_code: Mapped[str] = mapped_column(String(10))
+    bin_key: Mapped[str] = mapped_column(String(10))  # "degerli" / "pil"
+    status: Mapped[str] = mapped_column(String(20), default="onerildi")
+    proposed_by: Mapped[str] = mapped_column(String(30), default="planlama_ajani")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[float | None] = mapped_column(Float)
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    sent_kg: Mapped[float] = mapped_column(Float, default=0.0)
+    received_kg: Mapped[float | None] = mapped_column(Float)
+    step: Mapped[int] = mapped_column(Integer, default=0)  # fabrikada tamamlanan adım sayısı
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    decided_by_name: Mapped[str | None] = mapped_column(String(60))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    note: Mapped[str | None] = mapped_column(Text)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    outputs: Mapped[list["ShipmentOutput"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
+
+
+class ShipmentOutput(Base):
+    """Fabrikada bir sevkiyattan geri kazanılan materyal ve adım adım fire (TAHMİN)."""
+
+    __tablename__ = "shipment_outputs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"))
+    material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"))
+    route: Mapped[str] = mapped_column(String(10))
+    input_g: Mapped[float] = mapped_column(Float)
+    pre_loss_g: Mapped[float] = mapped_column(Float)
+    end_loss_g: Mapped[float] = mapped_column(Float)
+    recovered_g: Mapped[float] = mapped_column(Float)
+    rate_source: Mapped[str] = mapped_column(String(60))
+    is_assumption: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    shipment: Mapped[Shipment] = relationship(back_populates="outputs")
+    material: Mapped[Material] = relationship()
+
+
+class AgentRun(Base):
+    """Ajanların yaptığı her çalışmanın günlüğü: hangi araçları çağırdı, ne önerdi?"""
+
+    __tablename__ = "agent_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agent: Mapped[str] = mapped_column(String(30))
+    target: Mapped[str | None] = mapped_column(String(60))
+    brain: Mapped[str] = mapped_column(String(20))  # "kural" / "gemini"
+    steps: Mapped[str] = mapped_column(Text, default="[]")  # JSON
+    output: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

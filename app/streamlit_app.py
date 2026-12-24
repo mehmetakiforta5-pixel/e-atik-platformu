@@ -27,10 +27,12 @@ from ekranlar import (  # noqa: E402
     analiz,
     ayarlar,
     ekle,
+    fabrika,
     hareketler,
     hesaplayici,
     kayitlar,
     makine_istatistik,
+    onay,
     raporlar,
     toplama_noktasi,
     veritabani,
@@ -67,6 +69,8 @@ PAGES = {
     "ekle": ekle.render,
     "toplama": toplama_noktasi.render,
     "mistat": makine_istatistik.render,
+    "fabrika": fabrika.render,
+    "onay": onay.render,
     "kayitlar": kayitlar.render,
     "analiz": analiz.render,
     "hesaplayici": hesaplayici.render,
@@ -146,6 +150,6 @@ inject_css()
 no_translate()
 
 page = st.session_state.get("page", "ana")
-if page == "yonetim" and not is_admin():
+if page in ("yonetim", "onay") and not is_admin():
     page = "ana"
 PAGES.get(page, ana_ekran.render)()

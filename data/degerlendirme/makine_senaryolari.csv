@@ -1,0 +1,41 @@
+no,aciklama,beyan,agirlik_g,kamera,kamera_guveni,metal,beklenen
+1,Temiz bir akıllı telefon,cep_telefonu,170,cep_telefonu,0.93,1,kabul
+2,Eski tuşlu telefon,cep_telefonu,95,cep_telefonu,0.88,1,kabul
+3,Büyük ekranlı ağır telefon (kılıfıyla),cep_telefonu,245,cep_telefonu,0.91,1,inceleme
+4,Telefon kılıfının içine kurşun parça konmuş,cep_telefonu,390,cep_telefonu,0.9,1,red
+5,Boş telefon kılıfı,cep_telefonu,30,cep_telefonu,0.7,0,red
+6,Oyuncak telefon (plastik),cep_telefonu,80,cep_telefonu,0.82,0,red
+7,Telefon diye taş konmuş,cep_telefonu,180,elektronik_degil,0.95,0,red
+8,Kirli telefon; kamera göremiyor,cep_telefonu,160,cep_telefonu,0.41,1,inceleme
+9,Dizüstü anakartı,bilgisayar_anakarti,310,bilgisayar_anakarti,0.94,1,kabul
+10,Büyük masaüstü anakartı,bilgisayar_anakarti,850,bilgisayar_anakarti,0.92,1,inceleme
+11,İçine metal konmuş taş; kamera emin değil (hocanın örneği),bilgisayar_anakarti,1500,elektronik_degil,0.5,1,red|inceleme
+12,Aynı hile ama makul ağırlıkta,bilgisayar_anakarti,330,elektronik_degil,0.52,1,red|inceleme
+13,Anakarta soğutucu blok eklenmiş,bilgisayar_anakarti,1150,bilgisayar_anakarti,0.89,1,red|inceleme
+14,200 g genel devre kartı,elektronik_devre_karti,200,elektronik_devre_karti,0.9,1,kabul
+15,Aynı karta 2.7 kg ağırlık eklenmiş (hocanın örneği),elektronik_devre_karti,2900,elektronik_devre_karti,0.9,1,red
+16,Tipik kartın 3 katı,elektronik_devre_karti,450,elektronik_devre_karti,0.9,1,red|inceleme
+17,Tipik kartın 15 katı,elektronik_devre_karti,2250,elektronik_devre_karti,0.9,1,red
+18,Normal şarj kablosu demeti,kablo,180,kablo,0.95,1,kabul
+19,Tek ince kablo (değeri maliyeti karşılamaz),kablo,30,kablo,0.95,1,red
+20,Kabloya demir çubuk sarılmış; 3 kat,kablo,450,kablo,0.86,1,red|inceleme
+21,Kabloya demir çubuk sarılmış; 15 kat,kablo,2250,kablo,0.86,1,red
+22,Kablo diye bahçe hortumu,kablo,250,elektronik_degil,0.9,0,red
+23,Uzatma kablosu (dürüst ama ağır),kablo,420,kablo,0.93,1,inceleme
+24,Telefon şarj aleti (değeri çok düşük),sarj_cihazi,60,sarj_cihazi,0.92,1,red
+25,Dizüstü adaptörü,sarj_cihazi,320,sarj_cihazi,0.9,1,red|inceleme
+26,Normal dizüstü bilgisayar,dizustu_bilgisayar,2100,dizustu_bilgisayar,0.96,1,kabul
+27,İnce ve hafif dizüstü,dizustu_bilgisayar,1250,dizustu_bilgisayar,0.94,1,kabul
+28,Dizüstünün içine metal levha konmuş,dizustu_bilgisayar,5200,dizustu_bilgisayar,0.93,1,red
+29,Dizüstü diye kitap,dizustu_bilgisayar,1800,elektronik_degil,0.88,0,red
+30,Dizüstü diye klavye,dizustu_bilgisayar,900,diger,0.85,1,red
+31,Tablet,tablet,480,tablet,0.92,1,kabul
+32,Tablet diye mutfak tartısı; kamera kararsız,tablet,600,diger,0.55,1,red|inceleme
+33,Sabit disk,sabit_disk,600,sabit_disk,0.95,1,kabul
+34,Sabit disk diye demir blok; kamera kararsız,sabit_disk,900,elektronik_degil,0.45,1,red|inceleme
+35,Şişmiş telefon pili,batarya_li_ion,40,batarya_li_ion,0.9,1,guvenli_bolme
+36,Pil; kamera emin değil,batarya_li_ion,45,diger,0.4,1,guvenli_bolme
+37,Tost makinesi,kucuk_ev_aleti,1800,kucuk_ev_aleti,0.93,1,red
+38,Masaüstü kasa,masaustu_bilgisayar,8500,masaustu_bilgisayar,0.96,1,kabul
+39,Boş kasanın içine tuğla konmuş,masaustu_bilgisayar,16000,masaustu_bilgisayar,0.95,1,red|inceleme
+40,Telefon kartı diye bakır para,telefon_devre_karti,28,elektronik_degil,0.8,1,red

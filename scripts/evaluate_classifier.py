@@ -4,24 +4,18 @@ Kullanım:
     python scripts/evaluate_classifier.py
 """
 
-import sys
-from datetime import datetime
-from pathlib import Path
+from _ortak import header, temp_db, write
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from ewaste import config  # noqa: E402
-from ewaste.ai import classifier  # noqa: E402
-from ewaste.db import get_session, init_db  # noqa: E402
+from ewaste.ai import classifier
+from ewaste.db import get_session
 
 
 def main() -> None:
-    init_db()
+    temp_db()  # yalnızca data/training/device_names.csv kullanılır; böylece sayı her bilgisayarda aynı çıkar
     with get_session() as s:
         r = classifier.evaluate(s)
     lines = [
-        f"# Sınıflandırıcı değerlendirmesi ({datetime.now():%Y-%m-%d %H:%M})",
-        "",
+        *header("Sınıflandırıcı değerlendirmesi (çapraz doğrulama)", "python scripts/evaluate_classifier.py"),
         f"- Örnek sayısı: {r.n_samples}",
         f"- Yöntem: tabakalı {r.n_folds}-katlı çapraz doğrulama",
         f"- Doğruluk (accuracy): {r.accuracy:.3f}",
@@ -34,11 +28,7 @@ def main() -> None:
         r.report,
         "```",
     ]
-    text = "\n".join(lines)
-    print(text)
-    out = config.BASE_DIR / "docs" / "siniflandirici_degerlendirme.md"
-    out.write_text(text + "\n", encoding="utf-8")
-    print(f"\nKaydedildi: {out}")
+    write("siniflandirici_degerlendirme.md", lines)
 
 
 if __name__ == "__main__":

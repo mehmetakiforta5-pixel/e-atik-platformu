@@ -15,33 +15,63 @@ Bu belge sistemdeki her sayının nereden geldiğini, nasıl kullanıldığını
 | S8 | Cesaro vd. (2019), *Environ. Sci. Pollut. Res.* 26(11):11042-11052, [doi:10.1007/s11356-019-04282-3](https://doi.org/10.1007/s11356-019-04282-3), Tablo 3 (orijinal: Hischier vd., 2007, ecoinvent) | Kablo bakır oranı | **İkincil kaynak.** Güç kablosu %19,9, ağ %43,8, yazıcı kablosu %47,2 bakır. Tipik = ortalama (varsayım) |
 | S7 | Baldé vd. (2024), *Global E-waste Monitor 2024*, ITU & UNITAR | Arka plan istatistikleri | 2022: 62 Mt e-atık, %22,3 belgelenmiş geri dönüşüm |
 
-## TL fiyat kaynakları (yaklaşık)
+## TL fiyat kaynakları
 
 | Kod | Kaynak | Kullanılan değer |
 |---|---|---|
-| P1 | Uzmanpara / Milliyet | Gram altın ~6.175 TL (kuyumcu satış fiyatı) |
-| P2 | Halk TV gümüş sayfası | Gram gümüş ~78,9 TL (14.11.2026) |
-| P3 | Döviz.com | Gram paladyum ~2.119 TL, gram platin ~2.768 TL |
-| P4 | karekod.org hurda fiyatları | Soyma bakır 586,75 TL/kg, tel alüminyum 140,75 TL/kg, DKP demir 15,75 TL/kg (2 Eylül 2026) |
+| P5 | Altınkaynak listesi (24.12.2026, Yeni Alanya gazetesi aktarımı) | Has altın **alış** 6.126 TL/g, has gümüş **alış** 67,08 TL/g |
+| P6 | Fibabanka (24.12.2026) | Platin **alış** 2.288,47 TL/g, paladyum **alış** 1.540,97 TL/g |
+| P4 | karekod.org hurda fiyatları (2.9.2026) | Soyma bakır 586,75 TL/kg, tel alüminyum 140,75 TL/kg, DKP demir 15,75 TL/kg |
 | VARSAYIM | Proje varsayımı | Karışık plastik 10 TL/kg |
 
-Kuyumcu fiyatı, bir geri dönüşüm tesisinin değerli metal için ödeyeceğinden yüksektir. Bu yüzden toplama noktası ödemeyi **alt sınır × geri kazanım oranı − işlem maliyeti − kâr payı** ile hesaplar.
+v0.5'te altın için kuyumcu **satış** fiyatı (P1) kullanılıyordu. Kontrol: 22 ayar hurda altın alışı 5.586 TL/g ÷ 0,916 saflık ≈ 6.098 TL/g; has alış fiyatıyla uyumlu.
+
+## Tipik ağırlık ve makine sınırları
+
+| Tür | Tipik (g) | Kaynak | Kabul aralığı (g) | İnceleme sınırı (g) | Ödeme üst sınırı (TL) |
+|---|---|---|---|---|---|
+| Cep telefonu | 120 | S4 | 50–300 | 220 | 70 |
+| Telefon devre kartı | 30 | S1 | 3–60 | 45 | 170 |
+| Bilgisayar anakartı | 310 | B1 | 150–1.200 | 550 | 350 |
+| Elektronik devre kartı (genel) | 150 | VARSAYIM | 10–450 | 300 | 60 |
+| Dizüstü bilgisayar | 2.130 | U1 | 800–4.500 | 3.200 | 150 |
+| Masaüstü bilgisayar | 8.770 | U1 | 3.000–18.000 | 13.000 | 350 |
+| Tablet | 500 | S4 | 200–1.000 | 800 | 60 |
+| Sabit disk (HDD) | 580 | S4 | 50–950 | 780 | 60 |
+| Lityum-iyon batarya | — | — | 10–1.500 | — | ödeme yok |
+| Şarj cihazı / adaptör | 97 | C1 | 20–450 | 170 | 10 |
+| Elektronik kablo | 150 | VARSAYIM | 10–600 | 300 | 12 |
+| Küçük ev aleti | 990 | U1 | 200–6.000 | 1.800 | 40 |
+| Diğer elektronik bileşen | 400 | U1 | 5–2.000 | 700 | 15 |
+
+Tipik ağırlıklar kaynaklıdır (VARSAYIM yazanlar hariç). Kabul aralığı, inceleme sınırı ve ödeme üst sınırı ise **işletme kuralıdır**; tipik ağırlığa bakılarak ekip tarafından belirlendi. Telefon devre kartının tipik ağırlığı, S1'deki "PCB telefonun yaklaşık %25'idir" bilgisi × 0,12 kg'dır.
+
+## Geri kazanım oranları (`data/recovery_rates.csv`)
+
+Toplam oran = ön işleme (parçalama, ayırma) × son işlem (izabe, rafinasyon).
+
+| Kod | Kaynak | Kullanılan bilgi |
+|---|---|---|
+| R1 | Chancerel vd. (2009), *J. Industrial Ecology* 13(5) | Ön işlemede doğru fraksiyona ulaşan pay: altın ve paladyum %25,6, gümüş %11,5, bakır %60 |
+| B1 | Buchert vd. (2012), Öko-Institut | İzabede altın, gümüş, paladyum ve bakır yaklaşık %95; pilden kobalt %96; dizüstü anakartı 310 g |
+| R2 | WEEE piroliz çalışması (2015) | Demir %95,6, alüminyum %75 (**ikincil kaynak**, künyesi teyit edilmeli) |
+| R3 | AB Pil Tüzüğü 2023/1542, Ek XII | 2027 asgari hedefleri: nikel ve bakır %90, lityum %50 (**hedeftir**, ölçüm değildir) |
+
+Aynı altın, bütün cihazla gelirse yaklaşık %24, sökülmüş kartla gelirse %95 geri kazanılır. Sabit %50 oranı artık kullanılmaz.
 
 ## Proje varsayımları
 
 Kaynaklı verisi bulunamayan kategoriler (şarj cihazı, dizüstü, masaüstü, tablet, sabit disk, küçük ev aleti, genel devre kartı, diğer) için `VARSAYIM` kaynaklı **yaklaşık** bileşimler eklendi (`data/composition_profiles.csv`, `data_type = varsayim`). Bu değerler bilimsel ölçüm değildir, her zaman **"Düşük" güven** ile gösterilir ve kaynaklı veri bulununca değiştirilmelidir.
 
-## Hangi kategoride veri var?
+## Hangi kategoride bileşim verisi var?
 
-| Kategori | Bileşim verisi | Ortalama ağırlık |
-|---|---|---|
-| Cep telefonu | S2 (7 materyal, aralıksız) | 0,12 kg (S4, akıllı telefon) |
-| Telefon devre kartı | S1 (12 materyal, aralıklı) | yok, kullanıcı girmeli |
-| Bilgisayar anakartı | S2 (7 materyal, aralıksız) | yok |
-| Li-iyon batarya | S3 (7 materyal, aralıklı) | yok |
-| Kablo | S8 (bakır + plastik, aralıklı) | yok |
-| Dizüstü, tablet, sabit disk | proje varsayımı | S4 |
-| Şarj cihazı, küçük ev aleti, genel devre kartı, masaüstü, diğer | proje varsayımı | yok |
+| Kategori | Bileşim verisi |
+|---|---|
+| Cep telefonu, bilgisayar anakartı | S2 (7 materyal, aralıksız) |
+| Telefon devre kartı | S1 (aralıklı) |
+| Li-iyon batarya | S3 (aralıklı) |
+| Kablo | S8 (bakır + plastik, aralıklı) |
+| Diğerleri | proje varsayımı |
 
 Veri olmayan kategorilerde sistem **tahmin üretmez**. Kullanıcı ölçüm girebilir.
 
@@ -69,7 +99,7 @@ Geri kazanılan miktarın içerikten küçük olması beklenen bir sonuçtur. De
    - `data_type`: `olcum_literatur` (hakemli laboratuvar ölçümü) veya `derleme_literatur` (derleme/ikincil)
 3. `python scripts/init_db.py` çalıştırın. Mevcut kayıtlar için arayüzde "Analizi yeniden çalıştır" düğmesini kullanın.
 
-Fiyat ve geri kazanım oranları arayüzden (Yönetim) girilir. Kaynak notu zorunludur.
+Fiyatlar arayüzden (Yönetim) girilir, kaynak notu zorunludur. Geri kazanım oranları `data/recovery_rates.csv` dosyasından okunur; Yönetim'de girilen oran bütün türlerde onun yerine geçer.
 
 ## Güven skoru (sezgisel)
 
@@ -95,7 +125,18 @@ Toplama noktası istatistiklerinde "kaçınılan CO₂" = geri kazanılabilir me
 işleminin kendi emisyonu düşülmediği için değer **üst sınırdır** ve yaklaşıktır. Ağaç (yılda ~21 kg CO₂) ve araç
 (~0,12 kg CO₂/km) karşılaştırmaları yalnızca anlaşılırlık içindir.
 
-## Toplama noktası simülasyonu varsayımları (v0.4)
+## Toplama noktası simülasyonu varsayımları
 
 Ziyaretçi sayısı, senaryo karışımı (yaklaşık %62 dürüst) ve atık türlerinin sıklığı (`ewaste/services/autosim.py`)
 ekibin belirlediği **varsayımlardır**; gerçek bir makineden toplanmış veri değildir.
+
+| Varsayım | Değer | Nerede? | Belirleyen |
+|---|---|---|---|
+| Canlı ziyaretçi karışımı | dürüst %62, kamera emin değil %8, taş %7, ağırlık hilesi %7, pil %6, yanlış beyan %6, çok sık %4 | `autosim.AUTO_WEIGHTS` | Ekip |
+| Metal sensörü hatası (dürüst atıkta) | %3 | `machine.generate` | Ekip |
+| Taşta metal bulunması | %15 | `machine.generate` | Ekip |
+| Eklenen ağırlık | tipik değerin 1,3–4 katı | `machine.generate` | Ekip |
+| Uydurma operatörün yanılma payı | %5 | `autosim.SIM_OPERATOR_ERROR` | Ekip |
+| Fabrika tartımında izin verilen fark | %2 | `factory.TOLERANCE` | Ekip |
+| Eksik gelen sevkiyat | yaklaşık 25'te 1 | `factory._weigh` | Ekip |
+| Planlama önceliği | %60 doluluk, %30 dolma hızı, %10 pil güvenliği | `agents._priority` | Ekip |

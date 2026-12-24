@@ -37,6 +37,7 @@ def add_transaction(
     record_id: int | None = None,
     user_id: int | None = None,
     note: str | None = None,
+    is_simulated: bool = False,
 ) -> MaterialTransaction:
     if direction not in DIRECTIONS:
         raise ServiceError("Yön 'giris' veya 'cikis' olmalıdır.")
@@ -60,6 +61,7 @@ def add_transaction(
         record_id=record_id,
         user_id=user_id,
         note=note,
+        is_simulated=is_simulated,
     )
     session.add(tx)
     session.flush()

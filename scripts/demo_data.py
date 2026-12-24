@@ -63,10 +63,12 @@ def main() -> None:
             rec = records.create_record(s, name, cat, user_id=uid, weight_kg=w, weight_is_measured=measured,
                                         notes="Örnek veri")
             rec.item_type = records.get_category(s, cat).kind
+            rec.is_simulated = True
             rec.created_at = now - timedelta(days=150 - i * 11)
             estimation.estimate_record(s, rec.id)
         for name, grams in [("bakır", 520), ("alüminyum", 310)]:
             rec = records.create_material_record(s, name, grams, "g", user_id=uid, notes="Örnek veri")
+            rec.is_simulated = True
             rec.created_at = now - timedelta(days=rng.randint(5, 40))
 
         for j in range(14):  # toplama noktası işlemleri (sentetik senaryolar)

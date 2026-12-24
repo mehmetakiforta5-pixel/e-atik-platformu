@@ -8,6 +8,7 @@ yazılımların platforma bağlanacağı kapıdır. Arayüz (Streamlit) bu API'y
 Otomatik belgeler:  http://127.0.0.1:8000/docs
 """
 
+import hmac
 from contextlib import asynccontextmanager
 from datetime import date
 
@@ -38,8 +39,11 @@ app = FastAPI(
 
 
 def require_key(x_api_key: str | None = Header(default=None)) -> None:
-    """EWASTE_API_KEY tanımlıysa yazma işlemleri X-API-Key başlığı ister."""
-    if config.API_KEY and x_api_key != config.API_KEY:
+    """Yazma işlemleri X-API-Key başlığı ister. EWASTE_API_KEY tanımlı değilse yazma tamamen KAPALIDIR."""
+    if not config.API_KEY:
+        raise HTTPException(status_code=403, detail="Yazma kapalı: sunucuda EWASTE_API_KEY tanımlı değil. "
+                                                    "Açmak için bir anahtar tanımlayın (bkz. README › REST API).")
+    if not x_api_key or not hmac.compare_digest(x_api_key.encode(), config.API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Geçersiz veya eksik API anahtarı (X-API-Key).")
 
 
@@ -183,7 +187,7 @@ def get_transactions(material: str | None = None, start: date | None = None, end
         with get_session() as s:
             return [{"id": t.id, "material": t.material.code, "quantity_g": t.quantity_g,
                      "direction": t.direction, "channel": t.channel, "value_type": t.value_type,
-                     "raw_text": t.raw_text, "created_at": t.created_at.isoformat()}
+                     "raw_text": t.raw_text, "is_simulated": t.is_simulated, "created_at": t.created_at.isoformat()}
                     for t in transactions.list_transactions(s, material, start, end, limit)]
     except ServiceError as e:
         raise _bad(e)
@@ -259,6 +263,7 @@ def get_record(record_id: int):
             return {"id": r.id, "name": r.name, "category": r.category.code if r.category else None,
                     "category_method": r.category_method, "quantity": r.quantity, "weight_kg": r.weight_kg,
                     "weight_is_measured": r.weight_is_measured, "status": r.status,
+                    "is_simulated": r.is_simulated,
                     "created_at": r.created_at.isoformat(),
                     "materials": [{"material": m.material.code, "value_type": m.value_type,
                                    "quantity_g": m.quantity_g, "min_g": m.min_g, "max_g": m.max_g,
@@ -289,13 +294,20 @@ def record_value(record_id: int, basis: str = "icerik"):
 
 # ---------- İstatistik ----------
 @app.get("/api/v1/stats/summary")
-def stats_summary():
-    with get_session() as s:
-        return stats.summary(s)
+def stats_summary(data: str = Query("hepsi", description="hepsi / gercek / simule")):
+    """Özet. Simüle kayıtlar varsayılan olarak dahildir; veri_kapsami alanı hangisi olduğunu söyler."""
+    try:
+        with get_session() as s:
+            return stats.summary(s, data=data)
+    except ServiceError as e:
+        raise _bad(e)
 
 
 @app.get("/api/v1/stats/materials")
-def stats_materials():
-    with get_session() as s:
-        df = stats.material_totals(s)
-        return df.astype(object).where(df.notna(), None).to_dict(orient="records")
+def stats_materials(data: str = Query("hepsi", description="hepsi / gercek / simule")):
+    try:
+        with get_session() as s:
+            df = stats.material_totals(s, data=data)
+    except ServiceError as e:
+        raise _bad(e)
+    return df.astype(object).where(df.notna(), None).to_dict(orient="records")

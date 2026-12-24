@@ -12,24 +12,24 @@ bıraktığını canlandırır ve sistemin istatistikleri bu işlemlerden oluşu
   Her ziyaretçi makinelerden birine gider; kalabalık yerlerdeki makineler daha çok atık alır.
 - Uygulama açıkken makinelere DURMADAN yeni ziyaretçi gelir: her seferinde farklı uydurma isimli
   biri, 1x hızda 5–20 saniye arası rastgele aralıklarla (tick). Günlük üst sınır yoktur.
-- Bölmeler (her makinenin kendi bölmeleri) dolar; %80'i geçince uyarı verilir, boşaltılınca içindeki tahmini materyaller
-  "makine" kanalıyla materyal hareketlerine giriş olarak işlenir.
+- Bölmeler (her makinenin kendi bölmeleri) dolar; %80'i geçince planlama ajanı sevkiyat önerir. Yönetici onaylayınca
+  bölme boşalır, yük fabrikaya gider (factory.py) ve geri kazanılan tahmini materyaller hareketlere yazılır.
+- Bütün bu kayıtlar veritabanında is_simulated = doğru olarak işaretlenir; analiz ve raporlarda ayrı tutulabilir.
 
 Ziyaretçi işlemlerinin sahibi bir kullanıcı değildir (user_id = boş); tüm kullanıcılar görür.
 """
 
 import csv
 import random
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ewaste import config
-from ewaste.models import MachineDeposit, RecordMaterial, Setting
-from ewaste.services import ServiceError, machine, transactions
+from ewaste.models import MachineDeposit, Setting
+from ewaste.services import ServiceError, factory, machine
 from ewaste.services import settings as cfg
 
 HISTORY_DAYS = 28  # ilk açılışta doldurulan geçmiş gün sayısı
@@ -51,6 +51,8 @@ CATEGORY_WEIGHTS = {"cep_telefonu": 18, "kablo": 16, "sarj_cihazi": 14, "kucuk_e
 BINS = {"degerli": ("Değerli atık bölmesi", "kabul", "kapasite_degerli_kg"),
         "pil": ("Güvenli pil bölmesi", "guvenli_bolme", "kapasite_pil_kg")}
 ALERT_LEVEL = 0.8
+REVIEW_WAIT = timedelta(days=4)  # ziyaretçi incelemesi bu kadar bekler, sonra uydurma operatör karar verir
+SIM_OPERATOR_ERROR = 0.05  # uydurma operatörün yanlış karar verme olasılığı (varsayım)
 
 
 # ------------------------------------------------------------------ makineler
@@ -193,8 +195,28 @@ def _run_day(session: Session, day: date) -> int:
     for at in _arrival_times(day, n):
         _auto_visit(session, rng, at)
         made += 1
+    # Uydurma operatör dört gün geriden gelir: son günlerin incelemeleri gerçek yöneticiye kalır
+    _sim_operator(session, datetime.combine(day, time(CLOSE_HOUR, 15)), older_than=REVIEW_WAIT)
     _auto_empty(session, datetime.combine(day, time(CLOSE_HOUR, 30)))
     return made
+
+
+def _sim_operator(session: Session, at: datetime, older_than: timedelta = timedelta(0)) -> int:
+    """Uydurma operatör, ziyaretçilerin incelemedeki atıklarını karara bağlar.
+
+    Simülasyon atığın gerçekte ne olduğunu bilir (senaryo etiketi); operatör gözle baktığı için çoğunlukla doğru karar
+    verir, %5 yanılır. Kullanıcıların elle attıkları gerçek yöneticiyi bekler.
+    """
+    n = 0
+    for d in machine.pending_reviews(session, before=at - older_than):
+        if d.user_id is not None or d.citizen_name is None:
+            continue
+        rng = random.Random(f"operator-{d.id}")
+        genuine = d.scenario in machine.HONEST
+        approve = genuine if rng.random() > SIM_OPERATOR_ERROR else not genuine
+        machine.review(session, d.id, approve, at=at, simulated_operator=True)
+        n += 1
+    return n
 
 
 def ensure_history(session: Session, today: date | None = None, days: int = HISTORY_DAYS) -> int:
@@ -214,6 +236,9 @@ def ensure_history(session: Session, today: date | None = None, days: int = HIST
         d += timedelta(days=1)
     if made or not last:
         _set_meta(session, "son_doldurulan_gun", (today - timedelta(days=1)).isoformat())
+        from ewaste.ai import agents
+
+        agents.plan_shipments(session, now=datetime.combine(today, time()), use_llm=False)  # güne ajanın önerisiyle başla
     return made
 
 
@@ -254,9 +279,22 @@ def tick(session: Session, now: datetime | None = None) -> TickResult:
             due = now + timedelta(seconds=_next_gap(rng, sp))
         _set_meta(session, "sonraki_ziyaret", due.isoformat(timespec="seconds"))
         if visits:
-            for m in machines():
-                _auto_empty(session, now, only_full=True, machine_code=m["code"])
+            if cfg.get(session, "simule_yonetici") >= 0.5:
+                _sim_operator(session, now, older_than=REVIEW_WAIT)
+                for m in machines():
+                    _auto_empty(session, now, only_full=True, machine_code=m["code"])
+            _propose_shipments(session, now)
+        factory.tick(session, now, sp)
     return TickResult(visits, visitors_on(session, now.date()), planned_count(session, now.date()), auto, sp)
+
+
+def _propose_shipments(session: Session, now: datetime) -> None:
+    """%80'i geçen ve henüz önerisi olmayan bölme varsa planlama ajanını (kural modunda) çalıştırır."""
+    from ewaste.ai import agents
+
+    waiting = {(s.machine_code, s.bin_key) for s in factory.list_shipments(session, ("onerildi",))}
+    if any(b["alert"] and (m["code"], b["key"]) not in waiting for m in machines() for b in bin_levels(session, m["code"])):
+        agents.plan_shipments(session, now=now, use_llm=False)
 
 
 def latest_deposit(session: Session, machine_code: str | None = None) -> MachineDeposit | None:
@@ -291,10 +329,11 @@ def _last_empty(session: Session, key: str, machine_code: str) -> datetime | Non
 
 def _bin_deposits(session: Session, key: str, machine_code: str, until: datetime | None = None) -> list[MachineDeposit]:
     decision = BINS[key][1]
-    q = select(MachineDeposit).where(MachineDeposit.decision == decision, MachineDeposit.machine_code == machine_code)
+    q = select(MachineDeposit).where(MachineDeposit.decision == decision, MachineDeposit.machine_code == machine_code,
+                                     MachineDeposit.shipment_id.is_(None))
     since = _last_empty(session, key, machine_code)
-    if since:
-        q = q.where(MachineDeposit.created_at > since)
+    if since:  # boşaltmadan sonra gelenler + boşaltmadan sonra onaylanan (o sırada incelemede bekleyen) atıklar
+        q = q.where(or_(MachineDeposit.created_at > since, MachineDeposit.reviewed_at > since))
     if until:
         q = q.where(MachineDeposit.created_at <= until)
     return list(session.scalars(q))
@@ -314,42 +353,42 @@ def bin_levels(session: Session, machine_code: str | None = None) -> list[dict]:
 
 
 def empty_bin(session: Session, key: str, at: datetime | None = None, user_id: int | None = None,
-              machine_code: str | None = None) -> dict:
-    """Bölmeyi boşaltır; içindeki atıkların TAHMİNİ materyallerini materyal hareketlerine giriş olarak yazar."""
+              machine_code: str | None = None, process: bool = True) -> dict:
+    """Bölmeyi hemen sevk eder. Boşaltmayı başlatan kişi (user_id) onaylayan sayılır; yoksa simülasyon yöneticisidir.
+
+    process=True: fabrikadaki adımlar da hemen işlenir (geçmiş günlerin simülasyonu). False: canlı ekranda ilerler.
+    """
     if key not in BINS:
         raise ServiceError("Bilinmeyen bölme.")
     machine_code = machine_code or machines()[0]["code"]
     at = at or datetime.now()
-    deps = _bin_deposits(session, key, machine_code, until=at)
-    rec_ids = [d.record_id for d in deps if d.record_id]
-    grams: dict[int, float] = defaultdict(float)
-    if rec_ids:
-        for rm in session.scalars(select(RecordMaterial).where(RecordMaterial.record_id.in_(rec_ids),
-                                                               RecordMaterial.value_type == "tahmin")):
-            grams[rm.material_id] += rm.recoverable_g if rm.recoverable_g is not None else rm.quantity_g
-    n_tx = 0
-    for mat_id, g in grams.items():
-        if g <= 0:
-            continue
-        tx = transactions.add_transaction(
-            session, mat_id, round(g, 4), "g", direction="giris", channel="makine", value_type="tahmin",
-            user_id=user_id, note=f"{machine_code} {BINS[key][0].lower()} boşaltıldı ({len(deps)} atık); miktar tahminidir.")
-        tx.created_at = at
-        n_tx += 1
-    _set_meta(session, f"bosaltma:{machine_code}:{key}", at.isoformat(timespec="seconds"))
-    session.flush()
-    return {"items": len(deps), "kg": sum(d.weight_g for d in deps) / 1000, "materials": n_tx}
+    sim = user_id is None
+    waiting = [x for x in factory.list_shipments(session, ("onerildi",)) if (x.machine_code, x.bin_key) == (machine_code, key)]
+    level = next(b for b in bin_levels(session, machine_code) if b["key"] == key)
+    reason = waiting[0].reason if waiting else (  # ajanın bekleyen önerisi varsa gerekçesi korunur
+        f"{BINS[key][0]} %{level['ratio'] * 100:.0f} doluydu; " + ("simülasyon yöneticisi" if sim else "yönetici") + " doğrudan gönderdi.")
+    sh = factory.save_proposal(session, machine_code, key, reason, waiting[0].priority if waiting else None,
+                               proposed_by="simulasyon" if sim else "yonetici", at=at)
+    if sh is None or not _bin_deposits(session, key, machine_code, until=at):
+        return {"items": 0, "kg": 0.0, "materials": 0, "shipment_id": None}
+    factory.decide(session, sh.id, True, user_id=user_id, at=at, simulated_manager=sim)
+    n = 0
+    if process:
+        factory.run_to_end(session, sh.id, at, simulated_manager=sim)
+        n = len({o.material_id for o in sh.outputs if o.recovered_g > 0}) if sh.status == "tamamlandi" else 0
+    return {"items": sh.item_count, "kg": sh.sent_kg, "materials": n, "shipment_id": sh.id}
 
 
 def _auto_empty(session: Session, at: datetime, only_full: bool = False, machine_code: str | None = None) -> None:
-    """Simülasyonda toplama ekibi: geçmiş günlerde %85'i geçen bölmeyi akşam boşaltır.
+    """Simülasyon yöneticisi: geçmiş günlerde %85'i geçen bölmeyi akşam sevk eder.
 
-    Canlı modda (only_full) yalnızca bölme tamamen dolarsa boşaltılır; uyarıyı görmek mümkün olsun.
+    Canlı modda (only_full) yalnızca bölme neredeyse tamamen dolunca (%92) devreye girer; %80–92 arasında
+    gerçek yöneticinin öneriyi onaylaması için zaman kalır. Ayarlardan kapatılabilir (simule_yonetici).
     """
     codes = [machine_code] if machine_code else [m["code"] for m in machines()]
     for code in codes:
         for key, (_label, _dec, cap_key) in BINS.items():
             cap = cfg.get(session, cap_key)
             kg = sum(d.weight_g for d in _bin_deposits(session, key, code, until=at)) / 1000
-            if cap and kg / cap >= (1.0 if only_full else 0.85):
-                empty_bin(session, key, at, machine_code=code)
+            if cap and kg / cap >= (0.92 if only_full else 0.85):
+                empty_bin(session, key, at, machine_code=code, process=not only_full)

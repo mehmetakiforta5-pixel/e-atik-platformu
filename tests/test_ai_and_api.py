@@ -2,6 +2,7 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from api.main import app
+from ewaste import config
 from ewaste.ai import classifier, forecast
 from ewaste.services import auth, records
 
@@ -46,8 +47,9 @@ def test_password_hashing(session):
     assert auth.authenticate(session, "deneme_kullanici", "yanlis-sifre") is None
 
 
-def test_api_flow():
-    with TestClient(app) as c:
+def test_api_flow(monkeypatch):
+    monkeypatch.setattr(config, "API_KEY", "test-anahtari")
+    with TestClient(app, headers={"X-API-Key": "test-anahtari"}) as c:
         assert c.get("/api/v1/health").json()["status"] == "ok"
         assert c.get("/api/v1/materials/resolve", params={"q": "bakir"}).json()["code"] == "copper"
         assert c.get("/api/v1/materials/resolve", params={"q": "yok"}).status_code == 404

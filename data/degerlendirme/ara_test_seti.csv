@@ -1,0 +1,133 @@
+ad,kategori
+Samsung S20 FE,cep_telefonu
+iphone 7 plus kırık,cep_telefonu
+Redmi Note 13 Pro,cep_telefonu
+Huawei Mate 20,cep_telefonu
+eski ericsson telefon,cep_telefonu
+LG G4 bozuk,cep_telefonu
+Honor 9 lite,cep_telefonu
+Casper Via telefon,cep_telefonu
+Nokia 6300,cep_telefonu
+iPhone SE ikinci nesil,cep_telefonu
+açılmayan cep telefonu,cep_telefonu
+HTC One,cep_telefonu
+samsung a50 anakart,telefon_devre_karti
+iphone x ana kartı,telefon_devre_karti
+redmi telefon içindeki kart,telefon_devre_karti
+cep telefonu anakart hurdası,telefon_devre_karti
+telefonun elektronik kartı,telefon_devre_karti
+huawei anakart telefon,telefon_devre_karti
+nokia telefon kartı,telefon_devre_karti
+bozuk telefon devresi,telefon_devre_karti
+akıllı telefon anakartı yanık,telefon_devre_karti
+oppo telefon PCB si,telefon_devre_karti
+Gigabyte B450M anakart,bilgisayar_anakarti
+MSI motherboard hurda,bilgisayar_anakarti
+acer laptop ana kartı,bilgisayar_anakarti
+hp notebook anakart,bilgisayar_anakarti
+AM4 soket anakart,bilgisayar_anakarti
+bilgisayarın ana kartı,bilgisayar_anakarti
+Foxconn anakart,bilgisayar_anakarti
+eski pentium anakartı,bilgisayar_anakarti
+masaüstü bilgisayar mainboard,bilgisayar_anakarti
+Asus Prime H510 board,bilgisayar_anakarti
+buzdolabı kartı,elektronik_devre_karti
+raspberry pi,elektronik_devre_karti
+monitör besleme kartı,elektronik_devre_karti
+ses sistemi devre kartı,elektronik_devre_karti
+kombi elektronik kartı,elektronik_devre_karti
+asansör kumanda kartı,elektronik_devre_karti
+bulaşık makinesi kartı,elektronik_devre_karti
+led tv anakartı,elektronik_devre_karti
+elektronik pano kartı,elektronik_devre_karti
+eski radyo devresi,elektronik_devre_karti
+Lenovo IdeaPad 3,dizustu_bilgisayar
+macbook pro 2012,dizustu_bilgisayar
+Huawei MateBook D15,dizustu_bilgisayar
+eski hp laptop,dizustu_bilgisayar
+Exper dizüstü,dizustu_bilgisayar
+ekranı kırık notebook,dizustu_bilgisayar
+Samsung netbook,dizustu_bilgisayar
+Asus TUF Gaming laptop,dizustu_bilgisayar
+Dell Latitude E6430,dizustu_bilgisayar
+Fujitsu Lifebook,dizustu_bilgisayar
+HP Compaq kasa,masaustu_bilgisayar
+eski masaüstü,masaustu_bilgisayar
+bilgisayar kasası boş değil,masaustu_bilgisayar
+iMac 2011,masaustu_bilgisayar
+Vestel masaüstü bilgisayar,masaustu_bilgisayar
+toplama pc,masaustu_bilgisayar
+Dell Vostro kasa,masaustu_bilgisayar
+mini pc,masaustu_bilgisayar
+okuldan kalan bilgisayar kasası,masaustu_bilgisayar
+sunucu kasası,masaustu_bilgisayar
+Samsung Tab S6,tablet
+ipad 9. nesil,tablet
+casper tablet,tablet
+lenovo tab 4,tablet
+okul tableti EBA,tablet
+General Mobile e-tab,tablet
+ipad pro kırık,tablet
+Huawei MediaPad T3,tablet
+bozuk tablet,tablet
+Alcatel tablet,tablet
+WD Green 2TB,sabit_disk
+seagate 500 gb hdd,sabit_disk
+taşınabilir disk,sabit_disk
+notebook sabit diski,sabit_disk
+samsung hard disk 320gb,sabit_disk
+bozuk harici hdd,sabit_disk
+ses çıkaran hard disk,sabit_disk
+Maxtor disk,sabit_disk
+sata disk 1tb,sabit_disk
+ide harddisk,sabit_disk
+samsung telefon pili,batarya_li_ion
+şişik batarya,batarya_li_ion
+notebook bataryası,batarya_li_ion
+xiaomi powerbank 10000,batarya_li_ion
+matkap bataryası,batarya_li_ion
+drone pili,batarya_li_ion
+elektrikli bisiklet bataryası,batarya_li_ion
+lityum pil paketi,batarya_li_ion
+kamera bataryası,batarya_li_ion
+ipad pili,batarya_li_ion
+macbook adaptörü,sarj_cihazi
+tip c şarj aleti,sarj_cihazi
+33w hızlı şarj başlığı,sarj_cihazi
+laptop adaptörü 19v,sarj_cihazi
+telefon adaptörü,sarj_cihazi
+orijinal apple şarj cihazı,sarj_cihazi
+tablet şarj aleti,sarj_cihazi
+çoklu usb şarj istasyonu,sarj_cihazi
+modem adaptörü,sarj_cihazi
+eski şarj cihazları,sarj_cihazi
+displayport kablosu,kablo
+type c kablo,kablo
+iphone şarj kablosu,kablo
+üçlü priz kablolu,kablo
+hoparlör kablosu,kablo
+bilgisayar güç kablosu,kablo
+sarılı bakır kablo,kablo
+internet kablosu,kablo
+anten kablosu,kablo
+rca kablo,kablo
+arçelik ütü,kucuk_ev_aleti
+mutfak robotu,kucuk_ev_aleti
+fakir süpürge,kucuk_ev_aleti
+saç maşası,kucuk_ev_aleti
+ekmek kızartma makinesi,kucuk_ev_aleti
+su ısıtıcısı,kucuk_ev_aleti
+el blenderi,kucuk_ev_aleti
+türk kahvesi makinesi,kucuk_ev_aleti
+tıraş makinesi philips,kucuk_ev_aleti
+vantilatör,kucuk_ev_aleti
+logitech mouse,diger
+tv kumandası,diger
+bluetooth hoparlör,diger
+playstation kolu,diger
+mekanik klavye,diger
+apple watch,diger
+8gb ram,diger
+kulaklık,diger
+usb flash bellek,diger
+web kamerası,diger

@@ -53,6 +53,18 @@ def init_db() -> None:
 
     Base.metadata.create_all(engine)
     _add_missing_columns()
+    _mark_old_simulated_rows()
+
+
+def _mark_old_simulated_rows() -> None:
+    """Eski sürümden kalan makine kayıtlarını ve örnek verileri 'simüle' olarak işaretler (tekrar çalışması güvenlidir)."""
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE waste_records SET is_simulated = :t WHERE is_simulated = :f AND "
+                          "(origin = 'toplama_noktasi' OR notes = 'Örnek veri')"), {"t": True, "f": False})
+        conn.execute(text("UPDATE material_transactions SET is_simulated = :t WHERE is_simulated = :f "
+                          "AND channel = 'makine'"), {"t": True, "f": False})
 
 
 def _add_missing_columns() -> None:

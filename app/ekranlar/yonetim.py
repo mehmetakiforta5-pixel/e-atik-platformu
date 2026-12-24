@@ -43,7 +43,8 @@ def render() -> None:
 
     with t_rate, st.form("rate"):
         st.caption("Geri kazanım oranı, cihazdaki materyalin ne kadarının gerçekte geri kazanıldığıdır. "
-                   "Kaynaklı bir değer bulana kadar boş bırakın; sistem bu durumda teorik içerik gösterir.")
+                   "Boş bırakırsan data/recovery_rates.csv içindeki kaynaklı oranlar kullanılır (atığın türüne göre değişir). "
+                   "Buraya yazdığın oran bütün türlerde onların yerine geçer.")
         c = st.columns(2)
         mat = c[0].selectbox("Materyal ", list(names), format_func=names.get)
         clear = c[1].checkbox("Oranı kaldır")
@@ -65,7 +66,9 @@ def render() -> None:
             cats = records.list_categories(s)
             st.dataframe(pd.DataFrame([{"Kod": c.code, "Ad": c.name_tr, "Tür": c.kind,
                                         "Ortalama ağırlık (kg)": c.typical_weight_kg,
+                                        "Ağırlık kaynağı": c.weight_source.code if c.weight_source else "—",
                                         "Makine kabul aralığı (kg)": f"{c.min_weight_kg}–{c.max_weight_kg}",
+                                        "İnceleme sınırı (kg)": c.review_weight_kg, "Ödeme üst sınırı (TL)": c.max_payout_tl,
                                         "Bileşim profili": len(c.profiles)} for c in cats]),
                          width="stretch", hide_index=True)
         st.info("Yeni kategori veya bileşim profili eklemek için `data/categories.csv` ve "
@@ -126,7 +129,7 @@ def _machine_settings() -> None:
     with st.form("machine_settings"):
         new = {}
         for d in cfg.DEFS.values():
-            step = 1.0 if d.key == "saatlik_limit" else 0.01
+            step = 1.0 if d.key in ("saatlik_limit", "simule_yonetici") else 0.01
             new[d.key] = st.number_input(d.label, min_value=float(d.min), max_value=float(d.max),
                                          value=float(values[d.key]), step=step, help=d.help)
         if st.form_submit_button("Kaydet", type="primary"):

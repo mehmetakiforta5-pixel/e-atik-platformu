@@ -5,21 +5,24 @@ veya senaryo üreticisi üretir. Sistem bu değerlere göre atığı kabul eder 
 ve kabul ettiği atık için bir ödeme (sanal bakiye) teklif eder.
 
 KARAR SIRASI
-    1. Kamera elektronik atık görmedi mi?             -> RED (şüphe)
-    2. Kamera beyandan farklı bir şey gördü mü?        -> RED (şüphe)
-    3. Metal sensörü metal algılamadı mı?              -> RED (şüphe)
-    4. Ağırlık bu tür için mantıklı aralıkta mı, tipik ağırlığın 2,5 katını aşıyor mu? -> RED (şüphe)
-    5. Kişi son bir saatte sınırdan fazla atık attı mı? -> RED (şüphe)
-    6. Li-iyon batarya mı?                             -> GÜVENLİ BÖLME (kabul, ödemesiz)
-    7. Bileşim verisi var mı, ödeme en düşük tutarı geçiyor mu? -> değilse RED (değer)
-    8. Hepsi tamam                                     -> KABUL + ödeme
+    1. Kamera elektronik atık görmedi mi?               -> RED (şüphe)
+    2. Kamera beyandan farklı bir şey gördü mü?          -> RED (şüphe)
+    3. Metal sensörü metal algılamadı mı?                -> RED (şüphe)
+    4. Ağırlık türün kabul aralığının dışında mı?        -> RED (şüphe)
+    5. Kişi kısa sürede çok fazla atık attı mı?          -> RED (şüphe)
+    6. Li-iyon batarya mı?                               -> GÜVENLİ BÖLME (kabul, ödemesiz)
+    7. Değeri işleme maliyetini karşılıyor mu?           -> değilse RED (değer)
+    8. Kamera emin değil / ağırlık inceleme sınırının üstünde / günlük ödeme sınırı aşılıyor mu?
+                                                         -> İNCELEME (ödeme yok, operatör karar verir)
+    9. Hepsi tamam                                       -> KABUL + ödeme
 
 ÖDEME
-    alt_değer    = Σ ağırlık × bileşimin ALT sınırı × birim fiyat      (zarar etmemek için alt sınır)
-    geri_kazanılan = Σ alt_değer × geri kazanım oranı                 (oran yoksa varsayılan ayar)
-    net          = geri_kazanılan − işlem maliyeti (TL/kg) × ağırlık
-    ödeme        = net × (1 − kâr payı)
-    işletme kârı = net − ödeme
+    sayılan ağırlık = min(terazi, tipik ağırlık × 1,25)              (ağırlık eklemek kazandırmasın)
+    alt_değer       = Σ sayılan ağırlık × bileşimin ALT sınırı × ALIŞ fiyatı
+    geri_kazanılan  = Σ alt_değer × rotanın geri kazanım oranı       (recovery.py, kaynaklı)
+    net             = geri_kazanılan − işlem maliyeti (TL/kg) × gerçek ağırlık
+    ödeme           = min(net × (1 − kâr payı), kategorinin ödeme üst sınırı)
+    işletme kârı    = net − ödeme
 """
 
 import random
@@ -30,13 +33,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ewaste import config
-from ewaste.models import Category, CompositionProfile, MachineDeposit, RecordMaterial
-from ewaste.services import ServiceError, estimation, records
+from ewaste.models import Category, CompositionProfile, MachineDeposit, RecordMaterial, User
+from ewaste.services import ServiceError, estimation, records, recovery
 from ewaste.services import settings as cfg
 from ewaste.services.materials import latest_price
 
 NOT_EWASTE = "elektronik_degil"
-TYPICAL_FACTOR = 2.5  # tipik ağırlığın bu katını aşan atık şüpheli sayılır
 DATA_RANK = {"olcum_literatur": 2, "derleme_literatur": 1, "manuel": 0, "varsayim": -1}
 
 
@@ -49,6 +51,7 @@ class SensorReading:
     metal_detected: bool  # sanal metal sensörü
     scenario: str | None = None  # senaryo üreticisinden geldiyse etiketi
     citizen: str | None = None  # ziyaretçi simülasyonunda uydurma kişi adı
+    true_weight_g: float | None = None  # yalnızca test: eklenen ağırlık olmadan gerçek ağırlık (makine bunu GÖRMEZ)
 
 
 @dataclass
@@ -60,7 +63,7 @@ class Check:
 
 @dataclass
 class DepositResult:
-    decision: str  # "kabul" / "guvenli_bolme" / "red"
+    decision: str  # "kabul" / "guvenli_bolme" / "inceleme" / "red"
     reject_type: str | None  # "suphe" (kötüye kullanım) / "deger" (değersiz/veri yok) / None
     reasons: list[str] = field(default_factory=list)
     checks: list[Check] = field(default_factory=list)
@@ -72,6 +75,11 @@ class DepositResult:
     operator_profit: float = 0.0
     value_lines: list[dict] = field(default_factory=list)
     reject_code: str | None = None  # makinenin ret nedeni (istatistik için), bkz. REJECT_LABELS
+    review_codes: list[str] = field(default_factory=list)  # neden incelemede? bkz. REVIEW_LABELS
+    proposed_payout: float = 0.0  # incelemedeyse operatör onaylarsa ödenecek tutar
+    proposed_profit: float = 0.0
+    payable_weight_g: float = 0.0  # ödemede sayılan ağırlık
+    capped: bool = False  # ödeme üst sınırına takıldı mı?
     deposit_id: int | None = None
     record_id: int | None = None
     currency: str = config.CURRENCY
@@ -105,8 +113,15 @@ REJECT_LABELS = {
     "limit": "Saatlik sınır aşıldı",
     "veri_yok": "Bileşim verisi yok",
     "degersiz": "Değeri maliyeti karşılamıyor",
+    "operator_red": "Operatör incelemede reddetti",
+    "dolu": "Bölme dolu",
 }
-FRAUD_CODES = {"kamera_yok", "yanlis_beyan", "metal_yok", "agirlik", "cok_sik", "limit"}
+REVIEW_LABELS = {
+    "kamera_belirsiz": "Kamera emin değil",
+    "agirlik_yuksek": "Ağırlık tipik değerin belirgin üstünde",
+    "gunluk_sinir": "Günlük ödeme sınırı aşılıyor",
+}
+FRAUD_CODES = {"kamera_yok", "yanlis_beyan", "metal_yok", "agirlik", "cok_sik", "limit", "operator_red"}
 
 
 def recent_deposit_count(session: Session, user_id: int | None, minutes: int = 60,
@@ -127,7 +142,6 @@ def recent_deposit_count(session: Session, user_id: int | None, minutes: int = 6
 
 def _value(session: Session, cat: Category, weight_kg: float) -> tuple[float, float, list[dict]]:
     """(alt_değer, geri_kazanılan_değer, satırlar) — yalnızca fiyatı olan materyaller."""
-    default_rate = cfg.get(session, "varsayilan_geri_kazanim")
     best: dict[int, CompositionProfile] = {}
     for p in session.scalars(select(CompositionProfile).where(CompositionProfile.category_id == cat.id)):
         cur = best.get(p.material_id)
@@ -142,12 +156,13 @@ def _value(session: Session, cat: Category, weight_kg: float) -> tuple[float, fl
         g_per_kg = p.min_g_per_kg if p.min_g_per_kg is not None else p.typical_g_per_kg
         grams = weight_kg * g_per_kg
         value = grams / 1000 * price.price_per_kg
-        rate = p.material.recovery_rate if p.material.recovery_rate is not None else default_rate
+        rr = recovery.rate_for(session, p.material, cat.code)
+        rate = rr.total
         low_total += value
         rec_total += value * rate
         lines.append({"materyal": p.material.name_tr, "miktar_g": grams, "fiyat_kg": price.price_per_kg,
                       "alt_deger": value, "geri_kazanim_orani": rate,
-                      "oran_kaynagi": "kaynaklı" if p.material.recovery_rate is not None else "varsayılan ayar"})
+                      "oran_kaynagi": rr.source + (" (varsayım içerir)" if rr.is_assumption else "")})
     lines.sort(key=lambda x: x["alt_deger"], reverse=True)
     return low_total, rec_total, lines
 
@@ -180,8 +195,12 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
                                 f"'{_camera_name(session, cam)}' görüldü, beyan '{cat.name_tr.lower()}'"))
         return reject("suphe", f"Beyan edilen tür ({cat.name_tr}) ile kameranın gördüğü "
                                f"({_camera_name(session, cam)}) uyuşmuyor.", "yanlis_beyan")
-    res.checks.append(Check("Kamera", True, "Beyan ile uyumlu" if cam == cat.code
-                            else f"Kamera emin değil (%{reading.camera_confidence * 100:.0f}); beyan esas alındı"))
+    if confident:
+        res.checks.append(Check("Kamera", True, "Beyan ile uyumlu"))
+    else:
+        res.checks.append(Check("Kamera", False, f"Kamera emin değil (%{reading.camera_confidence * 100:.0f}, "
+                                                 f"eşik %{thr * 100:.0f}); beyan tek başına yeterli sayılmaz"))
+        res.review_codes.append("kamera_belirsiz")
 
     # 3) Metal sensörü
     if not reading.metal_detected:
@@ -196,11 +215,12 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
             res.checks.append(Check("Terazi", False, f"{_tr(reading.weight_g)[:-3]} g; beklenen "
                                     f"{_tr(cat.min_weight_kg * 1000)[:-3]}–{_tr(cat.max_weight_kg * 1000)[:-3]} g"))
             return reject("suphe", f"Ağırlık {cat.name_tr.lower()} için beklenen aralığın dışında.", "agirlik")
-    if cat.typical_weight_kg and w > cat.typical_weight_kg * TYPICAL_FACTOR:
-        res.checks.append(Check("Terazi", False, f"{_tr(reading.weight_g)[:-3]} g; tipik ağırlık "
-                                f"{_tr(cat.typical_weight_kg * 1000)[:-3]} g'ın 2,5 katından fazla"))
-        return reject("suphe", f"Ağırlık tipik bir {cat.name_tr.lower()} için çok fazla (ağırlık eklenmiş olabilir).", "agirlik")
-    res.checks.append(Check("Terazi", True, f"{_tr(reading.weight_g)[:-3]} g"))
+    if cat.review_weight_kg is not None and w > cat.review_weight_kg:
+        res.checks.append(Check("Terazi", False, f"{_tr(reading.weight_g)[:-3]} g; inceleme sınırı "
+                                f"{_tr(cat.review_weight_kg * 1000)[:-3]} g"))
+        res.review_codes.append("agirlik_yuksek")
+    else:
+        res.checks.append(Check("Terazi", True, f"{_tr(reading.weight_g)[:-3]} g"))
 
     # 5) Kötüye kullanım sınırı
     if check_rate_limit and reading.citizen:
@@ -216,9 +236,9 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
             return reject("suphe", "Kısa sürede çok fazla atık atıldı (kötüye kullanım şüphesi).", "limit")
         res.checks.append(Check("Kullanım sınırı", True, f"Son 1 saatte {n} atık (sınır {limit})"))
 
-    # 6) Batarya: güvenli bölme
+    # 6) Batarya: güvenli bölme (kamera emin olmasa da pil geri verilmez; ödeme olmadığı için risk yoktur)
     if cat.code == "batarya_li_ion":
-        res.decision = "guvenli_bolme"
+        res.decision, res.review_codes = "guvenli_bolme", []
         res.reasons.append("Li-iyon batarya güvenli bölmeye alındı. Yangın riski nedeniyle ödeme yapılmaz.")
         return res
 
@@ -226,7 +246,11 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     if not cat.profiles:
         res.checks.append(Check("Değer", False, "Bu tür için kaynaklı bileşim verisi yok"))
         return reject("deger", f"{cat.name_tr} için bileşim verisi olmadığından değer hesaplanamıyor.", "veri_yok")
-    low, rec, lines = _value(session, cat, w)
+    payable = w
+    if cat.typical_weight_kg:
+        payable = min(w, cat.typical_weight_kg * cfg.get(session, "odeme_agirlik_payi"))
+    res.payable_weight_g = payable * 1000
+    low, rec, lines = _value(session, cat, payable)
     kar = cfg.get(session, "kar_payi")
     res.value_low = low
     res.recoverable_value = rec
@@ -237,11 +261,74 @@ def evaluate(session: Session, reading: SensorReading, user_id: int | None = Non
     if payout < cfg.get(session, "min_odeme_tl"):
         res.checks.append(Check("Değer", False, f"Ödenebilecek tutar {_tr(payout)} {config.CURRENCY}"))
         return reject("deger", "Atığın değeri işleme maliyetini karşılamıyor. Atık geri verildi.", "degersiz")
-    res.payout = round(payout, 2)
-    res.operator_profit = round(res.net_value - res.payout, 2)
-    res.checks.append(Check("Değer", True, f"Net {_tr(res.net_value)} {config.CURRENCY}"))
+    cap = cat.max_payout_tl if cat.max_payout_tl is not None else cfg.get(session, "genel_odeme_siniri_tl")
+    if payout > cap:
+        payout, res.capped = cap, True
+    payout = round(payout, 2)
+    profit = round(res.net_value - payout, 2)
+    res.checks.append(Check("Değer", True, f"Net {_tr(res.net_value)} {config.CURRENCY}"
+                            + (f"; ödeme üst sınırı {_tr(cap)} {config.CURRENCY} uygulandı" if res.capped else "")))
+
+    # 8) Operatör incelemesi gerekiyor mu?
+    if check_rate_limit:
+        paid = paid_last_day(session, user_id, reading.citizen, at)
+        if paid + payout > cfg.get(session, "gunluk_odeme_siniri_tl"):
+            res.review_codes.append("gunluk_sinir")
+    if res.review_codes:
+        res.decision = "inceleme"
+        res.proposed_payout, res.proposed_profit = payout, profit
+        why = ", ".join(REVIEW_LABELS[c].lower() for c in res.review_codes)
+        res.reasons.append(f"Atık incelemeye alındı ({why}). Operatör onaylarsa {_tr(payout)} {config.CURRENCY} "
+                           "ödenecek; şu an ödeme yapılmadı.")
+        return res
+
+    res.payout, res.operator_profit = payout, profit
     res.reasons.append(f"Atık kabul edildi. Bakiyenize {_tr(res.payout)} {config.CURRENCY} eklendi.")
     return res
+
+
+def paid_last_day(session: Session, user_id: int | None, citizen: str | None, now: datetime | None = None) -> float:
+    """Kişinin son 24 saatte aldığı ödeme ile incelemede bekleyen ödemelerinin toplamı."""
+    now = now or datetime.now()
+    q = select(func.coalesce(func.sum(MachineDeposit.payout + func.coalesce(MachineDeposit.proposed_payout, 0.0)), 0.0)).where(
+        MachineDeposit.created_at > now - timedelta(hours=24), MachineDeposit.created_at <= now,
+        MachineDeposit.decision.in_(("kabul", "inceleme")))
+    if citizen:
+        q = q.where(MachineDeposit.citizen_name == citizen)
+    elif user_id is not None:
+        q = q.where(MachineDeposit.user_id == user_id, MachineDeposit.citizen_name.is_(None))
+    else:
+        return 0.0
+    return float(session.scalar(q) or 0.0)
+
+
+def _bin_is_full(session: Session, res: DepositResult, weight_g: float, machine_code: str) -> bool:
+    from ewaste.services import autosim  # döngüsel içe aktarmayı önlemek için burada
+
+    key = "pil" if res.decision == "guvenli_bolme" else "degerli"
+    level = next(b for b in autosim.bin_levels(session, machine_code) if b["key"] == key)
+    # Boş bölme, tek başına kapasiteyi aşan bir atığı da alabilir; aksi hâlde makine kilitlenirdi
+    return level["kg"] > 0 and level["kg"] + weight_g / 1000 > level["capacity_kg"]
+
+
+def _make_record(session: Session, dep: MachineDeposit, cat: Category, at: datetime | None) -> int:
+    """Kabul edilen atık için e-atık kaydı oluşturur (simüle olarak işaretli) ve bileşimini tahmin eder."""
+    rec = records.create_record(
+        session, name=f"{cat.name_tr} (toplama noktası" + (f", {dep.citizen_name})" if dep.citizen_name else ")"),
+        category_code=cat.code, user_id=dep.user_id,
+        weight_kg=dep.weight_g / 1000, weight_is_measured=True,
+        notes=f"Toplama noktası işlemi #{dep.id}. Ağırlık sanal teraziden (simülasyon).",
+    )
+    rec.origin = "toplama_noktasi"
+    rec.is_simulated = dep.is_simulated
+    estimation.estimate_record(session, rec.id)
+    if at is not None:
+        rec.created_at = at
+        for rm in session.scalars(select(RecordMaterial).where(RecordMaterial.record_id == rec.id)):
+            rm.created_at = at
+    dep.record_id = rec.id
+    session.flush()
+    return rec.id
 
 
 def deposit(session: Session, reading: SensorReading, user_id: int | None,
@@ -252,36 +339,72 @@ def deposit(session: Session, reading: SensorReading, user_id: int | None,
     """
     res = evaluate(session, reading, user_id, at=at)
     cat = _category(session, reading.category_code)
+    if machine_code and res.decision != "red" and _bin_is_full(session, res, reading.weight_g, machine_code):
+        res.decision, res.reject_type, res.reject_code = "red", "kapasite", "dolu"
+        res.payout = res.operator_profit = res.proposed_payout = res.proposed_profit = 0.0
+        res.review_codes = []
+        res.reasons = ["Makinenin bölmesi dolu; atık geri verildi. Sevkiyat onaylanınca yeniden kabul edilir."]
     dep = MachineDeposit(
         user_id=user_id, citizen_name=reading.citizen, declared_category_id=cat.id, weight_g=reading.weight_g,
         camera_label=reading.camera_label, camera_confidence=reading.camera_confidence,
         metal_detected=reading.metal_detected, scenario=reading.scenario, decision=res.decision,
         reasons="\n".join(res.reasons), value_low=res.value_low or None, net_value=res.net_value or None,
         payout=res.payout, operator_profit=res.operator_profit, reject_code=res.reject_code,
-        machine_code=machine_code,
+        machine_code=machine_code, is_simulated=True,
+        review_code=",".join(res.review_codes) or None if res.decision == "inceleme" else None,
+        proposed_payout=res.proposed_payout if res.decision == "inceleme" else None,
+        proposed_profit=res.proposed_profit if res.decision == "inceleme" else None,
     )
     if at is not None:
         dep.created_at = at
     session.add(dep)
     session.flush()
     if res.decision in ("kabul", "guvenli_bolme"):
-        rec = records.create_record(
-            session, name=f"{cat.name_tr} (toplama noktası" + (f", {reading.citizen})" if reading.citizen else ")"),
-            category_code=cat.code, user_id=user_id,
-            weight_kg=reading.weight_g / 1000, weight_is_measured=True,
-            notes=f"Toplama noktası işlemi #{dep.id}. Ağırlık sanal teraziden (simülasyon).",
-        )
-        rec.origin = "toplama_noktasi"
-        estimation.estimate_record(session, rec.id)
-        if at is not None:
-            rec.created_at = at
-            for rm in session.scalars(select(RecordMaterial).where(RecordMaterial.record_id == rec.id)):
-                rm.created_at = at
-        dep.record_id = rec.id
-        res.record_id = rec.id
+        res.record_id = _make_record(session, dep, cat, at)
     res.deposit_id = dep.id
     session.flush()
     return res
+
+
+def pending_reviews(session: Session, limit: int = 200, before: datetime | None = None) -> list[MachineDeposit]:
+    """Operatör kararı bekleyen atıklar (en eski önce)."""
+    q = select(MachineDeposit).where(MachineDeposit.decision == "inceleme").order_by(MachineDeposit.created_at)
+    if before is not None:
+        q = q.where(MachineDeposit.created_at < before)
+    return list(session.scalars(q.limit(limit)))
+
+
+def review(session: Session, deposit_id: int, approve: bool, reviewer_id: int | None = None, note: str | None = None,
+           at: datetime | None = None, simulated_operator: bool = False) -> MachineDeposit:
+    """İncelemedeki atığı karara bağlar. Yalnızca YÖNETİCİ (veya simülasyonun uydurma operatörü) yapabilir.
+
+    Ajanlar bu fonksiyonu ÇAĞIRMAZ; yalnızca öneri üretirler. Ödeme tutarı da burada yeniden hesaplanmaz:
+    kural tabanlı çekirdeğin önerdiği tutar aynen ödenir.
+    """
+    if not simulated_operator:
+        user = session.get(User, reviewer_id) if reviewer_id is not None else None
+        if user is None or user.role != "admin" or not user.is_active:
+            raise ServiceError("İncelemeyi yalnızca yönetici karara bağlayabilir.")
+    dep = session.get(MachineDeposit, deposit_id)
+    if dep is None:
+        raise ServiceError(f"İşlem bulunamadı: {deposit_id}")
+    if dep.decision != "inceleme":
+        raise ServiceError("Bu işlem incelemede değil; zaten karara bağlanmış.")
+    at = at or datetime.now()
+    who = "Simülasyon operatörü" if simulated_operator else "Operatör"
+    dep.reviewed_by_id, dep.reviewed_at = reviewer_id, at
+    dep.review_note = (note or "").strip() or who
+    if approve:
+        dep.decision, dep.payout, dep.operator_profit = "kabul", dep.proposed_payout or 0.0, dep.proposed_profit or 0.0
+        dep.reasons += f"\n{who} inceledi ve onayladı. {_tr(dep.payout)} {config.CURRENCY} ödendi."
+        _make_record(session, dep, dep.declared_category, dep.created_at)
+    else:
+        dep.decision, dep.reject_code = "red", "operator_red"
+        dep.reasons += f"\n{who} inceledi ve reddetti. Ödeme yapılmadı, atık iade edildi."
+    # Öneri tutarı artık beklemede değildir (günlük sınır hesabında iki kez sayılmasın)
+    dep.proposed_payout = dep.proposed_profit = None
+    session.flush()
+    return dep
 
 
 def balance(session: Session, user_id: int) -> float:
@@ -311,7 +434,8 @@ def stats(session: Session, user_id: int | None = None, machine_code: str | None
         "kabul": sum(d.decision == "kabul" for d in deps),
         "guvenli_bolme": sum(d.decision == "guvenli_bolme" for d in deps),
         "red": sum(d.decision == "red" for d in deps),
-        "kabul_orani": (sum(d.decision != "red" for d in deps) / n) if n else 0.0,
+        "inceleme": sum(d.decision == "inceleme" for d in deps),
+        "kabul_orani": (sum(d.decision in ("kabul", "guvenli_bolme") for d in deps) / n) if n else 0.0,
         "toplam_odeme": sum(d.payout for d in deps),
         "isletme_kari": sum(d.operator_profit for d in deps),
     }
@@ -372,43 +496,70 @@ def generate(session: Session, scenario: str, category_code: str | None = None,
     if scenario == "agirlik_hilesi":
         base = cat.typical_weight_kg or (cat.min_weight_kg + cat.max_weight_kg) / 4
         return SensorReading(cat.code, round(base * rng.uniform(1.3, 4.0) * 1000, 1), cat.code,
-                             round(rng.uniform(0.6, 0.98), 2), True, scenario)
+                             round(rng.uniform(0.6, 0.98), 2), True, scenario, true_weight_g=round(base * 1000, 1))
     # yanlis_beyan: gerçekte başka bir şey atılıyor
     real = rng.choice([c for c in cats if c.code != cat.code])
     return SensorReading(cat.code, _rand_weight(rng, real), real.code, round(rng.uniform(0.4, 0.97), 2), True, scenario)
 
 
+def excess_payout(session: Session, reading: SensorReading, res: DepositResult) -> float:
+    """Hile işe yaradıysa makinenin fazladan ödediği tutar (TL).
+
+    Ağırlık hilesinde: eklenen ağırlık sayesinde alınan FARK. Diğer hilelerde: ödemenin tamamı.
+    """
+    if res.decision != "kabul":
+        return 0.0
+    if reading.true_weight_g:
+        honest = evaluate(session, SensorReading(reading.category_code, reading.true_weight_g, reading.camera_label,
+                                                 reading.camera_confidence, reading.metal_detected),
+                          check_rate_limit=False)
+        return max(res.payout - honest.payout, 0.0)
+    return res.payout
+
+
+def score(session: Session, readings: list[SensorReading]) -> dict:
+    """Etiketli senaryolarda kararları ölçer (veritabanına yazmaz)."""
+    rows = []
+    for rd in readings:
+        r = evaluate(session, rd, check_rate_limit=False)
+        fraud = rd.scenario not in HONEST
+        rows.append((rd.scenario, r.decision, r.reject_type, excess_payout(session, rd, r) if fraud else 0.0))
+    fraud = [x for x in rows if x[0] not in HONEST]
+    honest = [x for x in rows if x[0] in HONEST]
+
+    def ratio(items, cond):
+        return sum(1 for x in items if cond(x)) / len(items) if items else 0.0
+
+    per = []
+    for sc in SCENARIOS:
+        sub = [x for x in rows if x[0] == sc]
+        per.append({"senaryo": SCENARIOS[sc], "adet": len(sub),
+                    "kabul": sum(x[1] in ("kabul", "guvenli_bolme") for x in sub),
+                    "inceleme": sum(x[1] == "inceleme" for x in sub),
+                    "red_suphe": sum(x[2] == "suphe" for x in sub),
+                    "red_deger": sum(x[2] == "deger" for x in sub),
+                    "fazla_odeme_tl": round(sum(x[3] for x in sub), 2)})
+    return {
+        "n": len(rows),
+        "hile_yakalama_orani": ratio(fraud, lambda x: x[2] == "suphe"),  # makinenin kendisi reddetti
+        "hile_durdurma_orani": ratio(fraud, lambda x: x[2] == "suphe" or x[1] == "inceleme"),  # + operatöre düştü
+        "hileye_odeme_orani": ratio(fraud, lambda x: x[1] == "kabul"),
+        "fazla_odeme_tl": round(sum(x[3] for x in fraud), 2),
+        "durusta_haksiz_suphe_orani": ratio(honest, lambda x: x[2] == "suphe"),
+        "durust_inceleme_orani": ratio(honest, lambda x: x[1] == "inceleme"),
+        "senaryolar": per,
+    }
+
+
 def bulk_test(session: Session, n: int = 200, seed: int = 42) -> dict:
     """SENTETİK senaryolarla karar kurallarını test eder (veritabanına yazmaz).
 
-    Ölçülen: hileli senaryoların ne kadarı yakalandı, dürüst senaryoların ne kadarı haksız yere
-    'şüpheli' bulundu. Sonuç, kuralların kendi ürettiğimiz senaryolardaki tutarlılığıdır;
-    gerçek dünyadaki doğruluk değildir.
+    Sonuç, kuralların KENDİ ÜRETTİĞİMİZ senaryolardaki tutarlılığıdır; gerçek dünyadaki doğruluk değildir.
+    Elle yazılmış senaryolar için bkz. scripts/evaluate_machine.py.
     """
     rng = random.Random(seed)
     names = list(SCENARIOS)
-    rows = []
-    for _ in range(n):
-        sc = rng.choice(names)
-        r = evaluate(session, generate(session, sc, rng=rng), check_rate_limit=False)
-        rows.append((sc, r.decision, r.reject_type))
-    fraud = [x for x in rows if x[0] not in HONEST]
-    honest = [x for x in rows if x[0] in HONEST]
-    caught = sum(1 for x in fraud if x[2] == "suphe")
-    false_flag = sum(1 for x in honest if x[2] == "suphe")
-    per = {}
-    for sc in names:
-        sub = [x for x in rows if x[0] == sc]
-        per[sc] = {"senaryo": SCENARIOS[sc], "adet": len(sub),
-                   "kabul": sum(x[1] != "red" for x in sub),
-                   "red_suphe": sum(x[2] == "suphe" for x in sub),
-                   "red_deger": sum(x[2] == "deger" for x in sub)}
-    return {
-        "n": n, "seed": seed,
-        "hile_yakalama_orani": caught / len(fraud) if fraud else 0.0,
-        "durusta_haksiz_suphe_orani": false_flag / len(honest) if honest else 0.0,
-        "senaryolar": list(per.values()),
-    }
+    return {"seed": seed, **score(session, [generate(session, rng.choice(names), rng=rng) for _ in range(n)])}
 
 
 # ------------------------------------------------------------------ ziyaretçi simülasyonu

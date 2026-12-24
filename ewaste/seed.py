@@ -83,6 +83,8 @@ def seed_all(session: Session, data_dir: Path | None = None) -> dict:
         obj.kind = row.get("kind") or "cihaz"
         obj.min_weight_kg = _float_or_none(row.get("min_weight_kg"))
         obj.max_weight_kg = _float_or_none(row.get("max_weight_kg"))
+        obj.review_weight_kg = _float_or_none(row.get("review_weight_kg"))
+        obj.max_payout_tl = _float_or_none(row.get("max_payout_tl"))
         session.add(obj)
         categories[row["code"]] = obj
     session.flush()

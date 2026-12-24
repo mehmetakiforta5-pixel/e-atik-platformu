@@ -88,10 +88,10 @@ def render() -> None:
             fig.update_yaxes(categoryorder="total ascending", title="")
             st.plotly_chart(_layout(fig, 300).update_xaxes(title="adet"), width="stretch",
                             config={"displayModeBar": False})
-            st.markdown("**Günlük kabul ve red**")
-            long = daily.melt(id_vars="gun", value_vars=["kabul", "red"], var_name="karar", value_name="adet")
-            long["karar"] = long["karar"].map({"kabul": "Kabul", "red": "Red"})
-            fig = px.bar(long, x="gun", y="adet", color="karar", color_discrete_map={"Kabul": primary, "Red": RED})
+            st.markdown("**Günlük kabul, inceleme ve red**")
+            long = daily.melt(id_vars="gun", value_vars=["kabul", "inceleme", "red"], var_name="karar", value_name="adet")
+            long["karar"] = long["karar"].map({"kabul": "Kabul", "inceleme": "İnceleme", "red": "Red"})
+            fig = px.bar(long, x="gun", y="adet", color="karar", color_discrete_map={"Kabul": primary, "İnceleme": "#3E7CB1", "Red": RED})
             st.plotly_chart(_layout(fig, 260).update_xaxes(title=""), width="stretch",
                             config={"displayModeBar": False})
         st.caption("Kamera, metal sensörü, terazi ve sıklık kontrolleri hileyi yakalar. 'Değersiz' redler hile değildir: "
@@ -108,13 +108,13 @@ def render() -> None:
                     st.warning("%80'in üzerinde dolu: boşaltma gerekli.", icon=":material/warning:")
                 last = b["last_emptied"].strftime("%d.%m.%Y %H:%M") if b["last_emptied"] else "henüz boşaltılmadı"
                 st.caption(f"Son boşaltma: {last}")
-                if is_admin() and st.button("Boşalt", key=f"ist_bosalt_{b['machine']}_{b['key']}", icon=":material/delete_sweep:"):
+                if is_admin() and st.button("Fabrikaya gönder", key=f"ist_bosalt_{b['machine']}_{b['key']}", icon=":material/local_shipping:"):
                     with get_session() as s:
-                        r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id, machine_code=b["machine"])
-                    st.toast(f"{r['items']} atık boşaltıldı; {r['materials']} materyal hareketlere işlendi.")
+                        r = autosim.empty_bin(s, b["key"], user_id=st.session_state.user_id, machine_code=b["machine"], process=False)
+                    st.toast(f"{r['items']} atık fabrikaya yola çıktı." if r["shipment_id"] else "Bölme zaten boş.")
                     st.rerun()
-        st.caption("Simülasyonda toplama ekibi, %85'i geçen bölmeyi gün sonunda boşaltır. Boşaltılan atıkların tahmini "
-                   "materyal miktarları Materyal hareketleri sayfasına 'makine' kanalıyla giriş olarak yazılır.")
+        st.caption("%80'i geçen bölme için planlama ajanı sevkiyat önerir. Yük fabrikada işlenince geri kazanılan tahmini "
+                   "miktarlar Materyal hareketleri sayfasına 'makine' kanalıyla yazılır.")
 
     # ---------- çevresel etki
     with tabs[3]:

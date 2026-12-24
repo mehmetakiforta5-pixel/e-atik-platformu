@@ -32,7 +32,7 @@ NLP sistemi sayı hesaplamaz ve veritabanına doğrudan yazmaz. Yalnızca API'yi
 - `channel` alanı `"nlp"` olmalıdır. Böylece raporlarda hangi kayıtların doğal dil ile girildiği ayrılabilir.
 - `raw_text` alanına kullanıcının **ham komutu** yazılmalıdır. Bu alan NLP sisteminin doğruluğunu sonradan ölçmek için gereklidir.
 - NLP emin değilse (örn. birim yoksa) **kayıt yapmamalı**, kullanıcıya sormalıdır. Ana proje birimsiz veya bilinmeyen birimli isteği zaten `400` hatasıyla reddeder.
-- `EWASTE_API_KEY` ortam değişkeni tanımlıysa yazma isteklerinde `X-API-Key` başlığı gönderilmelidir.
+- Yazma isteklerinde `X-API-Key` başlığı zorunludur. Sunucuda `EWASTE_API_KEY` tanımlı değilse yazma uç noktaları kapalıdır (403).
 
 ## Hazır yardımcılar
 

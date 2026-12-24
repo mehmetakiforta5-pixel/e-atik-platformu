@@ -24,13 +24,14 @@ SHORT = {"cep_telefonu": "Telefon", "telefon_devre_karti": "Telefon kartı", "bi
          "kablo": "Kablo", "kucuk_ev_aleti": "Ev aleti", "diger": "Elektronik"}
 REJECT_SHORT = {"kamera_yok": "elektronik değil", "yanlis_beyan": "yanlış beyan", "metal_yok": "metal yok",
                 "agirlik": "ağırlık", "cok_sik": "çok sık", "limit": "saatlik sınır", "veri_yok": "veri yok",
-                "degersiz": "değersiz"}
+                "degersiz": "değersiz", "operator_red": "operatör reddetti", "dolu": "bölme dolu"}
 
 PATH_START = [(0, "22 214"), (0.05, "22 214"), (0.12, "80 214"), (0.17, "132 291"), (0.22, "220 291"),
               (0.33, "220 291"), (0.40, "320 291"), (0.53, "320 291"), (0.58, "400 291"), (0.66, "400 291")]
 PATHS = {
     "kabul": PATH_START + [(0.72, "476 326"), (0.80, "512 506"), (1, "512 506")],
     "guvenli_bolme": PATH_START + [(0.71, "476 330"), (0.75, "452 420"), (0.80, "380 458"), (0.86, "327 506"), (1, "327 506")],
+    "inceleme": PATH_START + [(0.74, "440 291"), (1, "440 291")],  # bandın sonunda operatörü bekler
     "red": PATH_START + [(0.74, "300 291"), (0.80, "112 291"), (0.84, "100 330"), (0.90, "159 506"), (1, "159 506")],
 }
 SHAPES = {
@@ -58,15 +59,16 @@ def scene_from_deposit(dep, camera_threshold: float = 0.6, top_materials: list[s
     declared = SHORT.get(code, dep.declared_category.name_tr)
     rc = dep.reject_code if dep.decision == "red" else None
     w = dep.weight_g
-    wbad = rc == "agirlik"
+    review = dep.decision == "inceleme"
+    wbad = rc == "agirlik" or (review and "agirlik_yuksek" in (dep.review_code or ""))
     conf = round(dep.camera_confidence * 100)
     if dep.camera_label == machine.NOT_EWASTE:
-        cam, cam_ok = f"Elektronik değil %{conf}", conf < camera_threshold * 100
+        cam, cam_ok = f"Elektronik değil %{conf}", False
         shape = "rock"
     else:
         seen = SHORT.get(dep.camera_label, dep.camera_label)
         if dep.camera_confidence < camera_threshold:
-            cam, cam_ok = f"Emin değil %{conf}", True
+            cam, cam_ok = f"Emin değil %{conf}", False
         else:
             cam, cam_ok = f"{seen} %{conf}", dep.camera_label == code
         shape = "battery" if code == "batarya_li_ion" else ("cable" if code in ("kablo", "sarj_cihazi") else "phone")
@@ -80,6 +82,10 @@ def scene_from_deposit(dep, camera_threshold: float = 0.6, top_materials: list[s
         decision, dcol, pay = "GÜVENLİ KUTU", AMBER, "ödeme yok"
         result = ("pil", "Güvenli kutu")
         target, flap = 1, 32
+    elif review:
+        decision, dcol, pay = "İNCELEME", CYAN, "operatör bekleniyor"
+        result = ("bekle", "Operatör bekleniyor")
+        target, flap = -1, 0
     else:
         decision, dcol, pay = f"RET · {REJECT_SHORT.get(rc, 'red')}", RED, f"0,00 {CUR}"
         result = ("ret", "RET · iade edildi")
@@ -94,7 +100,7 @@ def scene_from_deposit(dep, camera_threshold: float = 0.6, top_materials: list[s
                  "Metal var" if dep.metal_detected else "Metal yok", decision, pay],
         "bad": [False, wbad, not cam_ok, not dep.metal_detected, dep.decision == "red", False],
         "decision": decision, "dcol": dcol, "result": result, "target": target,
-        "payout": dep.payout, "time": dep.created_at.strftime("%d.%m.%Y %H:%M:%S"),
+        "payout": dep.payout, "proposed": dep.proposed_payout or 0.0, "time": dep.created_at.strftime("%d.%m.%Y %H:%M:%S"),
         "top_materials": top_materials or [],
     }
 
@@ -155,7 +161,7 @@ def _svg(sc: dict | None, code: str = "E-1") -> str:
     s.append(f'<rect x="440" y="30" width="250" height="30" rx="15" fill="#0E2A50" stroke="{chip_col}" stroke-width="1.2"/>')
     s.append(f'<text x="458" y="50" font-size="12.5" font-weight="700" fill="{INK}"><tspan fill="{chip_col}" '
              f'font-family="ui-monospace, Consolas, monospace">{chip}</tspan>'
-             + ("" if idle else f'  {escape(sc["decision"].title() if sc["decision_raw"] != "red" else "Reddedildi")}')
+             + ("" if idle else f'  {escape(sc["decision"].title() if sc["decision_raw"] not in ("red", "inceleme") else ("İncelemede" if sc["decision_raw"] == "inceleme" else "Reddedildi"))}')
              + '</text>')
 
     g = ['<g filter="url(#glow)">']
@@ -163,7 +169,7 @@ def _svg(sc: dict | None, code: str = "E-1") -> str:
     g.append(f'<path d="M40 144 V126 a26 26 0 0 1 26 -26 H614 a26 26 0 0 1 26 26 V144 Z" fill="#123563" stroke="{LINE}" stroke-width="1.6"/>')
     g.append(f'<text x="64" y="128" font-size="14" font-weight="800" letter-spacing="2" fill="{LINE}">ECO-NOKTA {escape(code)}</text>')
     g.append(f'<text x="252" y="128" font-size="12" fill="{LINE}" opacity=".75">akıllı e-atık toplama makinesi</text>')
-    led_end = {"kabul": OK, "guvenli_bolme": AMBER, "red": RED}.get(None if idle else sc["decision_raw"], "#3F5B80")
+    led_end = {"kabul": OK, "guvenli_bolme": AMBER, "red": RED, "inceleme": CYAN}.get(None if idle else sc["decision_raw"], "#3F5B80")
     led = "" if idle else _anim("fill", [(0, "#3F5B80"), (0.12, "#3F5B80"), (0.14, AMBER), (0.68, AMBER),
                                          (0.70, led_end), (0.97, led_end), (1, "#3F5B80")])
     g.append(f'<circle cx="612" cy="122" r="8" fill="#3F5B80">{led}</circle>')
@@ -277,6 +283,9 @@ def _svg(sc: dict | None, code: str = "E-1") -> str:
         elif kind == "ret":
             body = (f'<rect x="96" y="444" width="126" height="26" rx="13" fill="#2A1C34" stroke="{RED}"/>'
                     f'<text x="159" y="461" text-anchor="middle" font-size="12" font-weight="800" fill="{RED}">{txt}</text>')
+        elif kind == "bekle":
+            body = (f'<rect x="352" y="332" width="116" height="24" rx="12" fill="#102F57" stroke="{CYAN}"/>'
+                    f'<text x="410" y="348" text-anchor="middle" font-size="10.5" font-weight="800" fill="{CYAN}">{txt}</text>')
         else:
             body = (f'<rect x="246" y="436" width="110" height="26" rx="13" fill="#2B2A26" stroke="{AMBER}"/>'
                     f'<text x="301" y="453" text-anchor="middle" font-size="12" font-weight="800" fill="{AMBER}">{txt}</text>')
@@ -324,8 +333,8 @@ def _svg(sc: dict | None, code: str = "E-1") -> str:
     yb = y0 + 40 + 6 * 50
     s.append(f'<line x1="{x0}" y1="{yb}" x2="{x0 + w}" y2="{yb}" stroke="{LINE}" opacity=".6"/>')
     s.append(f'<line x1="{x0 + 92}" y1="{yb}" x2="{x0 + 92}" y2="600" stroke="{LINE}" opacity=".3"/>')
-    rows = [("PROJE", "E-atık platformu"), ("ÇİZİM", "M-01 · 1:10 · Rev. A"), ("ÇİZEN", "Ad Soyad"),
-            ("KONTROL", "Ad Soyad"), ("ZAMAN", "—" if idle else sc["time"]), ("ZİYARETÇİ", "—" if idle else sc["who"])]
+    rows = [("PROJE", "E-atık platformu"), ("ÇİZİM", "M-01 · 1:10 · Rev. A"), ("ÇİZEN", "M. A. Orta"),
+            ("KONTROL", "A. M. Emir"), ("ZAMAN", "—" if idle else sc["time"]), ("ZİYARETÇİ", "—" if idle else sc["who"])]
     for i, (k, v) in enumerate(rows):
         y = yb + 20 + i * 19
         s.append(f'<text x="{x0 + 12}" y="{y}" {mono} font-size="10" fill="{DIM}">{k}</text>'
@@ -356,15 +365,15 @@ def journey_html(sc: dict, colors: dict) -> str:
     """M6 tasarımı: atığın makinenin içindeki 5 adımlık yolculuğu, son işlemin gerçek değerleriyle."""
     bg, card, border, ink, muted, primary = (colors[k] for k in ("bg", "card", "border", "ink", "muted", "primary"))
     rc = sc["reject_code"]
-    order = [("Kamera", rc in ("kamera_yok", "yanlis_beyan")), ("Metal", rc == "metal_yok"),
-             ("Ağırlık", rc == "agirlik"), ("Sıklık", rc in ("cok_sik", "limit"))]
+    order = [("Kamera", rc in ("kamera_yok", "yanlis_beyan") or (sc["decision_raw"] == "inceleme" and not sc["cam_ok"])), ("Metal", rc == "metal_yok"),
+             ("Ağırlık", sc["wbad"]), ("Sıklık", rc in ("cok_sik", "limit"))]
     checks, failed = [], False
     for name, bad in order:
         if failed:
             checks.append(f'<li class="skip">– {name} (bakılmadı)</li>')
         elif bad:
             checks.append(f'<li class="bad">✗ {name}</li>')
-            failed = True
+            failed = sc["decision_raw"] == "red"  # incelemede diğer kontroller de yapılmıştır
         else:
             checks.append(f'<li class="ok">✓ {name}</li>')
     if sc["decision_raw"] == "kabul":
@@ -374,6 +383,10 @@ def journey_html(sc: dict, colors: dict) -> str:
     elif sc["decision_raw"] == "guvenli_bolme":
         pay_title, pay_text, pay_cls = "Ödeme yok", "Pil yangın riski taşır; güvenli kutuda ayrı toplanır.", "warn"
         result = "Güvenli bölmeye alındı · ödeme yapılmadı"
+    elif sc["decision_raw"] == "inceleme":
+        pay_title, pay_cls = "İncelemede", "warn"
+        pay_text = f"Operatör onaylarsa {tr_money(sc['proposed'])} {CUR} ödenecek."
+        result = "Operatör incelemesine alındı · henüz ödeme yok"
     else:
         pay_title, pay_text, pay_cls = "Geri verildi", escape(sc["reasons"].split("\n")[0]), "bad"
         result = f"Reddedildi ({REJECT_SHORT.get(rc, 'red')}) · atık iade kanalından geri verildi"
@@ -389,7 +402,7 @@ def journey_html(sc: dict, colors: dict) -> str:
         f'<div class="card" style="animation-delay:{i * 2}s"><span class="step">{t}</span>'
         f'<span class="title {cls}">{h}</span><span class="text">{x}</span></div>'
         for i, (t, h, x, cls) in enumerate(cards))
-    bar_bg = {"kabul": primary, "guvenli_bolme": "#B7791F", "red": "#B0332A"}[sc["decision_raw"]]
+    bar_bg = {"kabul": primary, "guvenli_bolme": "#B7791F", "red": "#B0332A", "inceleme": "#2F6690"}[sc["decision_raw"]]
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{{margin:0;background:{bg};font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:{ink}}}
 .wrap{{padding:4px 2px 8px}}

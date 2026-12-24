@@ -12,23 +12,41 @@ from ewaste import config
 from ewaste.services import stats
 
 
-def excel_report(session: Session, user_id: int | None = None) -> bytes:
+def simulation_note(summ: dict) -> str | None:
+    """Rapor simüle veri içeriyorsa gösterilecek uyarı satırı."""
+    k, n = summ["simule_kayit_sayisi"], summ["kayit_sayisi"]
+    if not k:
+        return None
+    return (f"UYARI: BU RAPOR SİMÜLE VERİ İÇERİR. {n} kaydın {k} tanesi toplama makinesi simülasyonundan veya örnek "
+            "veriden gelir; gerçek atık değildir ve gerçek veri gibi paylaşılmamalıdır.")
+
+
+def excel_report(session: Session, user_id: int | None = None, data: str = "hepsi") -> bytes:
     """Kayıtlar, materyaller, materyal toplamları ve özetten oluşan çok sayfalı Excel dosyası."""
     buf = io.BytesIO()
-    summ = stats.summary(session, user_id)
+    summ = stats.summary(session, user_id, data)
+    warn = simulation_note(summ)
     with pd.ExcelWriter(buf, engine="openpyxl") as xw:
         pd.DataFrame(list(summ.items()), columns=["gosterge", "deger"]).to_excel(xw, sheet_name="Ozet", index=False)
-        stats.records_df(session, user_id).to_excel(xw, sheet_name="Kayitlar", index=False)
-        stats.materials_df(session, user_id).to_excel(xw, sheet_name="Materyaller", index=False)
-        stats.material_totals(session, user_id).to_excel(xw, sheet_name="Materyal_Toplamlari", index=False)
+        stats.records_df(session, user_id, data).to_excel(xw, sheet_name="Kayitlar", index=False)
+        stats.materials_df(session, user_id, data).to_excel(xw, sheet_name="Materyaller", index=False)
+        stats.material_totals(session, user_id, data).to_excel(xw, sheet_name="Materyal_Toplamlari", index=False)
         if user_id is None:
-            stats.transactions_df(session).to_excel(xw, sheet_name="Materyal_Hareketleri", index=False)
-        pd.DataFrame({"not": [
+            stats.transactions_df(session, data=data).to_excel(xw, sheet_name="Materyal_Hareketleri", index=False)
+        pd.DataFrame({"not": ([warn] if warn else []) + [
+            f"Veri kapsamı: {summ['veri_kapsami']}.",
             "Tahmin değerleri literatür ortalamalarına dayanır; cihaza özel ölçüm değildir.",
             "Ölçüm satırları 'deger_turu = Ölçüm' olarak işaretlidir.",
             "Brüt değer geri dönüşüm kârı değildir; işleme, toplama ve taşıma maliyetleri dahil değildir.",
             f"Para birimi: {config.CURRENCY}. Fiyat tarihleri Materyal_Toplamlari sayfasındadır.",
         ]}).to_excel(xw, sheet_name="Aciklamalar", index=False)
+        if warn:  # her sayfanın en üstüne kırmızı uyarı satırı
+            from openpyxl.styles import Font
+
+            for ws in xw.book.worksheets:
+                ws.insert_rows(1)
+                ws["A1"] = warn
+                ws["A1"].font = Font(bold=True, color="C00000")
     return buf.getvalue()
 
 
@@ -52,7 +70,7 @@ def _fmt(x, digits=2) -> str:
     return f"{x:,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def pdf_report(session: Session, user_id: int | None = None) -> bytes:
+def pdf_report(session: Session, user_id: int | None = None, data: str = "hepsi") -> bytes:
     regular, bold = _find_font()
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -75,9 +93,17 @@ def pdf_report(session: Session, user_id: int | None = None) -> bytes:
     pdf.set_font(font, "", 9)
     pdf.cell(0, 6, text(f"Oluşturulma: {datetime.now():%d.%m.%Y %H:%M}   Para birimi: {config.CURRENCY}"),
              new_x="LMARGIN", new_y="NEXT")
+    s = stats.summary(session, user_id, data)
+    pdf.cell(0, 6, text(f"Veri kapsamı: {s['veri_kapsami']}"), new_x="LMARGIN", new_y="NEXT")
+    warn = simulation_note(s)
+    if warn:
+        pdf.ln(1)
+        pdf.set_font(font, "B", 9)
+        pdf.set_text_color(192, 0, 0)
+        pdf.multi_cell(0, 5, text(warn), border=1, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(0, 0, 0)
     pdf.ln(3)
 
-    s = stats.summary(session, user_id)
     pdf.set_font(font, "B", 11)
     pdf.cell(0, 8, text("Özet"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(font, "", 10)
@@ -98,7 +124,7 @@ def pdf_report(session: Session, user_id: int | None = None) -> bytes:
         pdf.cell(0, 6, text(v), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
-    totals = stats.material_totals(session, user_id)
+    totals = stats.material_totals(session, user_id, data)
     pdf.set_font(font, "B", 11)
     pdf.cell(0, 8, text("Materyal bazında toplamlar"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(font, "B", 9)
